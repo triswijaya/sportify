@@ -1,0 +1,23 @@
+# macOS
+.DS_Store
+
+# Secrets & env
+.env
+.env.*
+!.env.example
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+
+# Mobile signing & Firebase config
+*.jks
+*.keystore
+key.properties
+google-services.json
+GoogleService-Info.plist
+
+# Editor
+.idea/
+.vscode/*
+!.vscode/extensions.json
