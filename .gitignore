@@ -17,7 +17,12 @@ key.properties
 google-services.json
 GoogleService-Info.plist
 
+# Flutter build config holds keys; env/example.json documents the shape
+app/env/*.json
+!app/env/example.json
+
 # Editor
 .idea/
 .vscode/*
 !.vscode/extensions.json
+!.vscode/launch.json

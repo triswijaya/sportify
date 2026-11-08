@@ -1,6 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Release builds talk to Supabase. Flutter only adds this to the debug
+         and profile manifests, so without it the store build has no network. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
-        android:label="sportify"
+        android:label="Sportify"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

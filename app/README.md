@@ -1,17 +1,73 @@
-# sportify
+# Sportify app
 
-A new Flutter project.
+Flutter client for Android (store release) and iOS (simulator only).
+Architecture and stack: [ADR 0001](../docs/adr/0001-stack.md).
 
-## Getting Started
+## Run locally
 
-This project is a starting point for a Flutter application.
+1. Start the backend from the repo root (needs Docker running):
 
-A few resources to get you started if this is your first Flutter project:
+   ```bash
+   supabase start
+   ```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+2. Create your build config once:
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+   ```bash
+   cp env/example.json env/dev.json
+   ```
+
+   Put the `PUBLISHABLE_KEY` from `supabase status` into `env/dev.json`.
+   Files in `env/` are git-ignored except `example.json`.
+
+3. Run the app:
+   - **VS Code:** pick a device in the status bar, press F5
+     ("Sportify (dev, local Supabase)").
+   - **Terminal:** `flutter run --dart-define-from-file=env/dev.json`
+
+   Without a config file the app stops at startup with a message saying
+   what is missing.
+
+### Devices
+- **iOS simulator:** reaches the Mac's `127.0.0.1` directly. In Xcode 27 the
+  simulator window is DeviceHub
+  (`/Applications/Xcode.app/Contents/Applications/DeviceHub.app`).
+- **Android emulator:** `127.0.0.1` is the emulator itself. Forward the
+  Supabase port to the Mac once per emulator boot:
+
+  ```bash
+  adb reverse tcp:54321 tcp:54321
+  ```
+
+## Structure
+
+```
+lib/
+├── main.dart          # validate config, start Supabase, runApp
+├── app.dart           # MaterialApp
+├── core/              # app-wide plumbing: env config, Supabase client
+└── features/<name>/   # one folder per feature
+    ├── ui/            # widgets only; never call the network
+    ├── state/         # Riverpod providers and notifiers
+    └── data/          # repositories: the only code that talks to Supabase
+```
+
+Repositories read the client from `supabaseClientProvider`, never from
+`Supabase.instance`, so tests can override it.
+
+## Gotchas
+- **`.order()` sorts descending by default** in the Supabase Dart client,
+  unlike SQL. Always pass `ascending:` explicitly:
+  `.order('sort_order', ascending: true)`.
+- **Release builds need `https`.** `Env` refuses an `http` URL in release
+  mode so a store build can never point at a laptop.
+
+## Checks
+
+```bash
+flutter analyze
+flutter test
+```
+
+Database rules are tested separately from the repo root with
+`supabase test db`.
