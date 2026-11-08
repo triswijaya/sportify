@@ -7,7 +7,7 @@ Accepted
 Sportify is a mobile app for finding sports partners, organizing pickup
 games, and training with an on-device AI form coach. It needs:
 
-- iOS and Android from one codebase.
+- Android and iOS from one codebase, with Android as the store release.
 - Smooth gesture-driven UI (swipe cards) on mid-range devices.
 - Offline support for the swipe deck and chat.
 - Realtime chat and match notifications.
@@ -18,7 +18,8 @@ games, and training with an on-device AI form coach. It needs:
 ## Decision
 
 ### Client
-- Flutter (Dart) for iOS and Android.
+- Flutter (Dart) for Android and iOS. Android ships to the Play Store;
+  iOS is built and tested on the simulator but not published.
 - Riverpod for state management.
 - Drift (SQLite) for local cache and the offline action queue.
 - Feature-first structure: each feature owns its `ui/`, `state/`, `data/`.
