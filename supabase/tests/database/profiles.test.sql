@@ -21,6 +21,16 @@ language sql as $$
   select set_config('role', 'anon', true);
 $$;
 
+-- Profiles can only be created through complete_onboarding(), so these tests
+-- go through it. The sport and goal are fixed; each test varies the profile fields.
+create function pg_temp.onboard(uname text, dname text, bio text, sport text) returns void
+language sql as $$
+  select public.complete_onboarding(
+    uname, dname, bio,
+    jsonb_build_array(jsonb_build_object('sport', sport, 'level', 'beginner')),
+    array['just_for_fun']::public.play_goal[])
+$$;
+
 -- Two users: A (Tris) and B (Budi).
 insert into auth.users (id, email) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a@sportify.test'),
@@ -50,7 +60,7 @@ select ok('beginner'::public.skill_level < 'pro'::public.skill_level, 'skill lev
 select pg_temp.act_as('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
 
 select lives_ok(
-  $$ insert into public.profiles (username, display_name) values ('tris', 'Tris') $$,
+  $$ select pg_temp.onboard('tris', 'Tris', null, 'football') $$,
   'a user can create their profile'
 );
 
@@ -65,12 +75,12 @@ select throws_ok(
      values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'fake_budi', 'Budi') $$,
   '42501',
   null,
-  'a user cannot create a profile for someone else'
+  'clients cannot insert a profile directly, for themselves or anyone else'
 );
 
 select throws_ok(
-  $$ insert into public.profiles (username, display_name) values ('tris_two', 'Tris') $$,
-  '23505',
+  $$ select pg_temp.onboard('tris_two', 'Tris', null, 'tennis') $$,
+  'ON001',
   null,
   'a user cannot have two profiles'
 );
@@ -87,32 +97,32 @@ select lives_ok(
 select pg_temp.act_as('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
 
 select throws_ok(
-  $$ insert into public.profiles (username, display_name) values ('Budi', 'Budi') $$,
+  $$ select pg_temp.onboard('Budi', 'Budi', null, 'cycling') $$,
   '23514', null, 'usernames must be lowercase'
 );
 
 select throws_ok(
-  $$ insert into public.profiles (username, display_name) values ('bu', 'Budi') $$,
+  $$ select pg_temp.onboard('bu', 'Budi', null, 'cycling') $$,
   '23514', null, 'usernames need at least 3 characters'
 );
 
 select throws_ok(
-  $$ insert into public.profiles (username, display_name) values ('tris', 'Budi') $$,
+  $$ select pg_temp.onboard('tris', 'Budi', null, 'cycling') $$,
   '23505', null, 'usernames are unique'
 );
 
 select throws_ok(
-  $$ insert into public.profiles (username, display_name) values ('budi', '  Budi ') $$,
+  $$ select pg_temp.onboard('budi', '  Budi ', null, 'cycling') $$,
   '23514', null, 'display names cannot have surrounding spaces'
 );
 
 select throws_ok(
-  $$ insert into public.profiles (username, display_name, bio) values ('budi', 'Budi', '') $$,
+  $$ select pg_temp.onboard('budi', 'Budi', '', 'cycling') $$,
   '23514', null, 'an empty bio must be null, not an empty string'
 );
 
 select lives_ok(
-  $$ insert into public.profiles (username, display_name, bio) values ('budi', 'Budi', 'Main badminton tiap Sabtu') $$,
+  $$ select pg_temp.onboard('budi', 'Budi', 'Main badminton tiap Sabtu', 'cycling') $$,
   'a valid profile is accepted'
 );
 
