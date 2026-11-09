@@ -1,0 +1,53 @@
+name: database
+
+on:
+  pull_request:
+    paths: ["supabase/**", ".github/workflows/database.yml"]
+  push:
+    branches: [main]
+    paths: ["supabase/**", ".github/workflows/database.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 3.0.0
+
+      # The tests need Postgres and the auth schema (auth.users), nothing else.
+      # Skipping the other services keeps the image pull short.
+      - name: Start the database with auth only
+        run: >
+          supabase start -x
+          realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+
+      - name: Apply migrations and run pgTAP tests
+        run: supabase test db
+
+      # The concurrency scripts use psql and pgbench from PostgreSQL's own package.
+      - name: Make psql and pgbench available
+        run: |
+          bin=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | tail -1 || true)
+          if [ -z "$bin" ] || [ ! -x "$bin/pgbench" ]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq postgresql-contrib
+            bin=$(ls -d /usr/lib/postgresql/*/bin | tail -1)
+          fi
+          echo "$bin" >> "$GITHUB_PATH"
+
+      - name: Race for the last open play slot
+        run: supabase/tests/concurrency/join_open_play.sh
+
+      - name: Race 1,000 pairs of swipes
+        run: supabase/tests/concurrency/swipe.sh
+
+      - name: Stop the stack
+        if: always()
+        run: supabase stop --no-backup
