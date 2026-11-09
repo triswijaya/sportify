@@ -14,12 +14,12 @@ class HomePage extends ConsumerWidget {
         actions: [
           IconButton(
             icon: const Icon(Icons.logout),
-            tooltip: 'Keluar',
+            tooltip: 'Sign out',
             onPressed: () => ref.read(authControllerProvider.notifier).signOut(),
           ),
         ],
       ),
-      body: const Center(child: Text('Cari teman olahraga di sekitarmu')),
+      body: const Center(child: Text('Move Better. Play Together.')),
     );
   }
 }

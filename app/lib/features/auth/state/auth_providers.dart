@@ -32,7 +32,7 @@ class AuthController extends AsyncNotifier<String?> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       final signedIn = await _repo.signUp(email: email, password: password);
-      return signedIn ? null : 'Kami sudah mengirim email konfirmasi. Buka email itu untuk melanjutkan.';
+      return signedIn ? null : 'We sent you a confirmation email. Open it to continue.';
     });
   }
 

@@ -72,7 +72,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Cari teman olahraga di sekitarmu',
+                      'Move Better. Play Together.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyLarge,
                     ),
@@ -84,7 +84,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                       textInputAction: TextInputAction.next,
                       autofillHints: const [AutofillHints.email],
                       decoration: const InputDecoration(labelText: 'Email'),
-                      validator: (v) => _emailPattern.hasMatch(v?.trim() ?? '') ? null : 'Isi email yang valid',
+                      validator: (v) => _emailPattern.hasMatch(v?.trim() ?? '') ? null : 'Enter a valid email',
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -96,7 +96,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                       onFieldSubmitted: (_) => auth.isLoading ? null : _submit(),
                       decoration: const InputDecoration(labelText: 'Password'),
                       // Same minimum as the server (supabase/config.toml), so the user is told before the request.
-                      validator: (v) => (v ?? '').length >= 6 ? null : 'Password minimal 6 karakter',
+                      validator: (v) => (v ?? '').length >= 6 ? null : 'Password must be at least 6 characters',
                     ),
                     const SizedBox(height: 16),
                     if (failure is AuthFailure)
@@ -107,7 +107,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     else if (auth.hasError)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 16),
-                        child: Text('Terjadi kesalahan. Coba lagi.', style: TextStyle(color: theme.colorScheme.error)),
+                        child: Text('Something went wrong. Try again.', style: TextStyle(color: theme.colorScheme.error)),
                       ),
                     if (info != null)
                       Padding(
@@ -120,12 +120,12 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                       onPressed: auth.isLoading ? null : _submit,
                       child: auth.isLoading
                           ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                          : Text(_signUp ? 'Daftar' : 'Masuk'),
+                          : Text(_signUp ? 'Create account' : 'Sign in'),
                     ),
                     TextButton(
                       key: const Key('toggle-mode'),
                       onPressed: auth.isLoading ? null : _toggleMode,
-                      child: Text(_signUp ? 'Sudah punya akun? Masuk' : 'Belum punya akun? Daftar'),
+                      child: Text(_signUp ? 'Already have an account? Sign in' : "Don't have an account? Create one"),
                     ),
                   ],
                 ),

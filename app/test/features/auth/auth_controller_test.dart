@@ -46,11 +46,11 @@ void main() {
     });
 
     test('signIn failure keeps the user-facing message', () async {
-      repo.error = const AuthFailure('Email atau password salah.');
+      repo.error = const AuthFailure('Wrong email or password.');
       await controller().signIn(email: 'a@b.co', password: 'wrong');
 
       expect(state().hasError, isTrue);
-      expect((state().error as AuthFailure).message, 'Email atau password salah.');
+      expect((state().error as AuthFailure).message, 'Wrong email or password.');
     });
 
     test('a later success clears the earlier error', () async {
@@ -85,30 +85,30 @@ void main() {
     String message(AuthException e) => authFailureMessage(e);
 
     test('wrong credentials', () {
-      expect(message(const AuthApiException('x', code: 'invalid_credentials')), contains('salah'));
+      expect(message(const AuthApiException('x', code: 'invalid_credentials')), contains('Wrong email'));
     });
 
     test('email already registered, from either code the server may use', () {
-      expect(message(const AuthApiException('x', code: 'user_already_exists')), contains('terdaftar'));
-      expect(message(const AuthApiException('x', code: 'email_exists')), contains('terdaftar'));
+      expect(message(const AuthApiException('x', code: 'user_already_exists')), contains('already registered'));
+      expect(message(const AuthApiException('x', code: 'email_exists')), contains('already registered'));
     });
 
     test('weak password', () {
-      expect(message(const AuthApiException('x', code: 'weak_password')), contains('6 karakter'));
+      expect(message(const AuthApiException('x', code: 'weak_password')), contains('6 characters'));
     });
 
     test('rate limit', () {
-      expect(message(const AuthApiException('x', code: 'over_request_rate_limit')), contains('Terlalu banyak'));
+      expect(message(const AuthApiException('x', code: 'over_request_rate_limit')), contains('Too many'));
     });
 
     test('no connection', () {
-      expect(message(AuthRetryableFetchException()), contains('terhubung'));
+      expect(message(AuthRetryableFetchException()), contains('reach the server'));
     });
 
     test('unknown errors never leak the server text', () {
       final text = message(const AuthApiException('internal secret detail', code: 'something_new'));
       expect(text, isNot(contains('secret')));
-      expect(text, contains('Coba lagi'));
+      expect(text, contains('Try again'));
     });
   });
 }

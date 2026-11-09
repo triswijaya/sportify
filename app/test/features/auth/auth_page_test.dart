@@ -29,7 +29,7 @@ void main() {
 
   testWidgets('starts in sign-in mode', (tester) async {
     await pumpPage(tester);
-    expect(find.descendant(of: submit, matching: find.text('Masuk')), findsOneWidget);
+    expect(find.descendant(of: submit, matching: find.text('Sign in')), findsOneWidget);
   });
 
   testWidgets('empty fields show messages and call nothing', (tester) async {
@@ -37,8 +37,8 @@ void main() {
     await tester.tap(submit);
     await tester.pump();
 
-    expect(find.text('Isi email yang valid'), findsOneWidget);
-    expect(find.text('Password minimal 6 karakter'), findsOneWidget);
+    expect(find.text('Enter a valid email'), findsOneWidget);
+    expect(find.text('Password must be at least 6 characters'), findsOneWidget);
     expect(repo.calls, isEmpty);
   });
 
@@ -48,7 +48,7 @@ void main() {
     await tester.tap(submit);
     await tester.pump();
 
-    expect(find.text('Isi email yang valid'), findsOneWidget);
+    expect(find.text('Enter a valid email'), findsOneWidget);
     expect(repo.calls, isEmpty);
   });
 
@@ -62,13 +62,13 @@ void main() {
   });
 
   testWidgets('shows the message of a failed sign-in', (tester) async {
-    repo.error = const AuthFailure('Email atau password salah.');
+    repo.error = const AuthFailure('Wrong email or password.');
     await pumpPage(tester);
     await fill(tester);
     await tester.tap(submit);
     await tester.pumpAndSettle();
 
-    expect(find.text('Email atau password salah.'), findsOneWidget);
+    expect(find.text('Wrong email or password.'), findsOneWidget);
   });
 
   testWidgets('the button is disabled while a request is running', (tester) async {
@@ -89,7 +89,7 @@ void main() {
     await pumpPage(tester);
     await tester.tap(find.byKey(const Key('toggle-mode')));
     await tester.pump();
-    expect(find.descendant(of: submit, matching: find.text('Daftar')), findsOneWidget);
+    expect(find.descendant(of: submit, matching: find.text('Create account')), findsOneWidget);
 
     await fill(tester);
     await tester.tap(submit);
@@ -111,15 +111,15 @@ void main() {
   });
 
   testWidgets('switching mode clears an old error', (tester) async {
-    repo.error = const AuthFailure('Email atau password salah.');
+    repo.error = const AuthFailure('Wrong email or password.');
     await pumpPage(tester);
     await fill(tester);
     await tester.tap(submit);
     await tester.pumpAndSettle();
-    expect(find.text('Email atau password salah.'), findsOneWidget);
+    expect(find.text('Wrong email or password.'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('toggle-mode')));
     await tester.pump();
-    expect(find.text('Email atau password salah.'), findsNothing);
+    expect(find.text('Wrong email or password.'), findsNothing);
   });
 }

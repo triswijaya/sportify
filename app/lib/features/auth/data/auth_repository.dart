@@ -16,15 +16,15 @@ class AuthFailure implements Exception {
 /// Turns a server error into text for the user. Unknown errors get a generic
 /// message on purpose: server text can reveal internals.
 String authFailureMessage(AuthException e) {
-  if (e is AuthRetryableFetchException) return 'Tidak bisa terhubung ke server. Periksa koneksimu.';
+  if (e is AuthRetryableFetchException) return 'Could not reach the server. Check your connection.';
   return switch (e.code) {
-    'invalid_credentials' => 'Email atau password salah.',
-    'user_already_exists' || 'email_exists' => 'Email ini sudah terdaftar. Coba masuk.',
-    'weak_password' => 'Password terlalu lemah. Pakai minimal 6 karakter.',
-    'email_not_confirmed' => 'Email belum dikonfirmasi. Cek kotak masukmu.',
-    'validation_failed' => 'Email atau password tidak valid.',
-    'over_request_rate_limit' || 'over_email_send_rate_limit' => 'Terlalu banyak percobaan. Coba lagi sebentar.',
-    _ => 'Terjadi kesalahan. Coba lagi.',
+    'invalid_credentials' => 'Wrong email or password.',
+    'user_already_exists' || 'email_exists' => 'This email is already registered. Try signing in.',
+    'weak_password' => 'Password is too weak. Use at least 6 characters.',
+    'email_not_confirmed' => 'Email not confirmed yet. Check your inbox.',
+    'validation_failed' => 'Email or password is not valid.',
+    'over_request_rate_limit' || 'over_email_send_rate_limit' => 'Too many attempts. Try again in a moment.',
+    _ => 'Something went wrong. Try again.',
   };
 }
 

@@ -6,14 +6,18 @@ import 'package:sportify/features/auth/data/auth_repository.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/auth/ui/auth_page.dart';
 import 'package:sportify/features/home/ui/home_page.dart';
+import 'package:sportify/features/onboarding/ui/onboarding_page.dart';
+import 'package:sportify/features/profile/data/models.dart';
+import 'package:sportify/features/profile/data/profile_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'support/fake_auth_repository.dart';
+import 'support/fake_profile_repository.dart';
 
 final _session = Session(
   accessToken: 'token',
   tokenType: 'bearer',
-  user: User(
+  user: const User(
     id: 'user-1',
     appMetadata: {},
     userMetadata: {},
@@ -22,9 +26,17 @@ final _session = Session(
   ),
 );
 
-Widget _app(Stream<Session?> sessions, FakeAuthRepository repo) => ProviderScope(
+const _profile = Profile(id: 'user-1', username: 'tris', displayName: 'Tris');
+
+Widget _app(
+  Stream<Session?> sessions, {
+  FakeAuthRepository? auth,
+  FakeProfileRepository? profiles,
+}) =>
+    ProviderScope(
       overrides: [
-        authRepositoryProvider.overrideWithValue(repo),
+        authRepositoryProvider.overrideWithValue(auth ?? FakeAuthRepository()),
+        profileRepositoryProvider.overrideWithValue(profiles ?? FakeProfileRepository(profile: _profile)),
         sessionProvider.overrideWith((ref) => sessions),
       ],
       child: const SportifyApp(),
@@ -33,43 +45,107 @@ Widget _app(Stream<Session?> sessions, FakeAuthRepository repo) => ProviderScope
 void main() {
   testWidgets('shows a spinner until the session is known', (tester) async {
     final never = Stream<Session?>.multi((_) {});
-    await tester.pumpWidget(_app(never, FakeAuthRepository()));
+    await tester.pumpWidget(_app(never));
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
   });
 
   testWidgets('signed out: opens on the sign-in page', (tester) async {
-    await tester.pumpWidget(_app(Stream.value(null), FakeAuthRepository()));
+    await tester.pumpWidget(_app(Stream.value(null)));
     await tester.pump();
 
     expect(find.byType(AuthPage), findsOneWidget);
     expect(find.byType(HomePage), findsNothing);
   });
 
-  testWidgets('signed in: opens on the home page', (tester) async {
-    await tester.pumpWidget(_app(Stream.value(_session), FakeAuthRepository()));
-    await tester.pump();
+  testWidgets('signed in with a profile: opens on the home page', (tester) async {
+    await tester.pumpWidget(_app(Stream.value(_session)));
+    await tester.pumpAndSettle();
 
     expect(find.byType(HomePage), findsOneWidget);
     expect(find.byType(AuthPage), findsNothing);
   });
 
+  testWidgets('signed in without a profile: opens on onboarding', (tester) async {
+    await tester.pumpWidget(_app(Stream.value(_session), profiles: FakeProfileRepository()));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(OnboardingPage), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
+  });
+
+  testWidgets('finishing onboarding moves straight to the home page', (tester) async {
+    tester.view.physicalSize = const Size(430, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final profiles = FakeProfileRepository();
+    await tester.pumpWidget(_app(Stream.value(_session), profiles: profiles));
+    await tester.pumpAndSettle();
+
+    Future<void> next() async {
+      await tester.tap(find.byKey(const Key('continue')));
+      await tester.pumpAndSettle();
+    }
+
+    await tester.tap(find.byKey(const Key('sport-badminton')));
+    await tester.pump();
+    await next();
+    await next();
+    await tester.tap(find.byKey(const Key('goal-host_games')));
+    await tester.pump();
+    await next();
+    await tester.enterText(find.byKey(const Key('displayName')), 'Tris');
+    await tester.enterText(find.byKey(const Key('username')), 'tris');
+    await next();
+
+    expect(profiles.onboardingCalls, hasLength(1));
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(OnboardingPage), findsNothing);
+  });
+
+  testWidgets('a profile that cannot be loaded shows an error at once and Try again recovers', (tester) async {
+    final profiles = FakeProfileRepository(profile: _profile)..fetchError = StateError('offline');
+    await tester.pumpWidget(_app(Stream.value(_session), profiles: profiles));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Could not load your profile.'), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
+
+    profiles.fetchError = null;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePage), findsOneWidget);
+  });
+
+  testWidgets('the profile error page always offers a way out: sign out', (tester) async {
+    final profiles = FakeProfileRepository(profile: _profile)..fetchError = StateError('offline');
+    final auth = FakeAuthRepository();
+    await tester.pumpWidget(_app(Stream.value(_session), auth: auth, profiles: profiles));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sign out'));
+    await tester.pump();
+
+    expect(auth.calls, ['signOut']);
+  });
+
   testWidgets('the app follows the session: signing out returns to the sign-in page', (tester) async {
     final sessions = Stream<Session?>.fromIterable([_session, null]);
-    await tester.pumpWidget(_app(sessions, FakeAuthRepository()));
+    await tester.pumpWidget(_app(sessions));
     await tester.pumpAndSettle();
 
     expect(find.byType(AuthPage), findsOneWidget);
   });
 
   testWidgets('the sign-out button asks the repository to sign out', (tester) async {
-    final repo = FakeAuthRepository();
-    await tester.pumpWidget(_app(Stream.value(_session), repo));
+    final auth = FakeAuthRepository();
+    await tester.pumpWidget(_app(Stream.value(_session), auth: auth));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Sign out'));
     await tester.pump();
 
-    await tester.tap(find.byTooltip('Keluar'));
-    await tester.pump();
-
-    expect(repo.calls, ['signOut']);
+    expect(auth.calls, ['signOut']);
   });
 }
