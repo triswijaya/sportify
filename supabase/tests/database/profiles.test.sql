@@ -5,6 +5,11 @@ create extension if not exists pgtap with schema extensions;
 
 select plan(27);
 
+-- Start from an empty user table. The whole file runs in one transaction that is
+-- rolled back at the end, so nothing is lost; the tests just never depend on
+-- what happens to be in the local dev database.
+delete from auth.users;
+
 -- ---------------------------------------------------------------------------
 -- Helpers: act as a signed-in user, as anon, or back as the test owner.
 -- ---------------------------------------------------------------------------

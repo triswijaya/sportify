@@ -1,0 +1,73 @@
+-- Synthetic people for local development, so the swipe deck has someone in it.
+--
+--   psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -f supabase/dev-seed.sql
+--
+-- Why this is not seed.sql: the CLI runs seed.sql on every `supabase db reset`,
+-- and the database tests expect to start from nothing. This file is run by hand,
+-- for development only. All names and bios are made up.
+--
+-- Safe to run again: it replaces its own rows (ids that start with d0000000) and
+-- touches nothing else. Run it again after creating a new local account, so the
+-- new account also gets a few likes from these people.
+--
+-- These people cannot sign in (no password); they only exist to be swiped on.
+
+begin;
+
+delete from auth.users where id::text like 'd0000000-%';
+
+create temp table persona (n int, username text, display_name text, bio text, goals public.play_goal[]) on commit drop;
+insert into persona values
+  (1,  'dev_rani',   'Rani',   'Weekend shuttle fan, always up for doubles.',  '{meet_new_people,stay_active}'),
+  (2,  'dev_dimas',  'Dimas',  'Five-a-side on Thursday nights.',              '{just_for_fun,join_games_instantly}'),
+  (3,  'dev_sari',   'Sari',   'Slow morning runs and yoga.',                  '{stay_active,get_fitter}'),
+  (4,  'dev_bayu',   'Bayu',   'Training for a club tournament.',              '{train_seriously,find_practice_partner}'),
+  (5,  'dev_putri',  'Putri',  'New to padel, learning fast.',                 '{meet_new_people,just_for_fun}'),
+  (6,  'dev_agus',   'Agus',   'Long rides on Sunday, any pace.',              '{get_fitter,host_games}'),
+  (7,  'dev_nadia',  'Nadia',  'Lap swimming before work.',                    '{stay_active}'),
+  (8,  'dev_fajar',  'Fajar',  NULL,                                           '{train_seriously}'),
+  (9,  'dev_lina',   'Lina',   'Just started badminton, looking for patient partners.', '{meet_new_people,just_for_fun}'),
+  (10, 'dev_eko',    'Eko',    'Gym regular, happy to spot and run.',          '{get_fitter,find_practice_partner}'),
+  (11, 'dev_maya',   'Maya',   'Racket sports and the occasional ride.',       '{host_games,discover_courts}'),
+  (12, 'dev_rizky',  'Rizky',  'Pickup basketball when the court is free.',    '{join_games_instantly,meet_new_people}');
+
+insert into auth.users (id, email)
+select ('d0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, username || '@sportify.test' from persona;
+
+insert into public.profiles (id, username, display_name, bio, goals)
+select ('d0000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, username, display_name, bio, goals from persona;
+
+insert into public.profile_sports (profile_id, sport_slug, skill_level)
+select ('d0000000-0000-0000-0000-' || lpad(s.n::text, 12, '0'))::uuid, s.sport, s.level::public.skill_level
+from (values
+  (1, 'badminton', 'intermediate'), (1, 'running', 'beginner'),
+  (2, 'football', 'intermediate'),  (2, 'basketball', 'beginner'),
+  (3, 'yoga_pilates', 'beginner'),  (3, 'running', 'intermediate'),
+  (4, 'badminton', 'advanced'),     (4, 'table_tennis', 'intermediate'),
+  (5, 'tennis', 'intermediate'),    (5, 'padel', 'beginner'),
+  (6, 'cycling', 'advanced'),       (6, 'running', 'advanced'),
+  (7, 'swimming', 'intermediate'),  (7, 'gym', 'beginner'),
+  (8, 'football', 'advanced'),
+  (9, 'badminton', 'beginner'),     (9, 'yoga_pilates', 'beginner'),
+  (10, 'gym', 'advanced'),          (10, 'running', 'intermediate'),
+  (11, 'padel', 'intermediate'),    (11, 'tennis', 'beginner'), (11, 'cycling', 'beginner'),
+  (12, 'basketball', 'intermediate'), (12, 'football', 'beginner')
+) as s(n, sport, level);
+
+-- Rani, Bayu, Lina and Rizky have already liked every real account, so swiping
+-- right on any of them shows the match screen straight away.
+insert into public.swipes (user_low, user_high, low_choice, high_choice)
+select least(d.id, r.id), greatest(d.id, r.id),
+       case when d.id < r.id then 'like'::public.swipe_choice end,
+       case when d.id > r.id then 'like'::public.swipe_choice end
+from public.profiles d
+cross join public.profiles r
+where d.username in ('dev_rani', 'dev_bayu', 'dev_lina', 'dev_rizky')
+  and r.id::text not like 'd0000000-%'
+on conflict do nothing;
+
+commit;
+
+select count(*) || ' synthetic people, ' ||
+       (select count(*) from public.profiles where id::text not like 'd0000000-%') || ' real account(s) liked by 4 of them' as seeded
+from public.profiles where id::text like 'd0000000-%';
