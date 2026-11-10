@@ -5,22 +5,25 @@ import 'package:sportify/core/theme.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/chat/data/chat_models.dart';
 import 'package:sportify/features/chat/data/chat_repository.dart';
+import 'package:sportify/features/chat/data/chat_store.dart';
+import 'package:sportify/features/chat/state/chat_providers.dart';
 import 'package:sportify/features/chat/ui/chat_tab.dart';
 
 import '../../support/fake_chat_repository.dart';
 
 void main() {
   late FakeChatRepository repo;
+  late MemoryChatStore store;
 
   Conversation convo(String id, String name, {String? last, String? lastSender}) => Conversation(
-        otherId: id,
-        username: 'user_$id',
-        displayName: name,
-        matchedAt: DateTime.utc(2026, 11, 9),
-        lastBody: last,
-        lastAt: last == null ? null : DateTime.utc(2026, 11, 10, 9),
-        lastSenderId: lastSender,
-      );
+    otherId: id,
+    username: 'user_$id',
+    displayName: name,
+    matchedAt: DateTime.utc(2026, 11, 9),
+    lastBody: last,
+    lastAt: last == null ? null : DateTime.utc(2026, 11, 10, 9),
+    lastSenderId: lastSender,
+  );
 
   Future<void> pumpTab(WidgetTester tester) async {
     tester.view.physicalSize = const Size(402, 874);
@@ -31,15 +34,31 @@ void main() {
       ProviderScope(
         overrides: [
           chatRepositoryProvider.overrideWithValue(repo),
+          chatStoreProvider.overrideWithValue(store),
           currentUserIdProvider.overrideWithValue('me'),
         ],
-        child: MaterialApp(theme: buildTheme(), home: const Scaffold(body: ChatTab())),
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: const Scaffold(body: ChatTab()),
+        ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
-  setUp(() => repo = FakeChatRepository());
+  setUp(() {
+    repo = FakeChatRepository();
+    store = MemoryChatStore();
+  });
+
+  testWidgets('without a connection it shows the list as last seen', (tester) async {
+    await store.cacheConversations('me', [convo('a', 'Rani', last: 'See you Saturday', lastSender: 'a')]);
+    repo.conversationsError = StateError('offline');
+    await pumpTab(tester);
+
+    expect(find.text('Rani'), findsOneWidget);
+    expect(find.text('See you Saturday'), findsOneWidget);
+  });
 
   testWidgets('lists every match with a preview of the latest message', (tester) async {
     repo.conversations = [

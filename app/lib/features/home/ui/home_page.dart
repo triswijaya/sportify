@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/state/auth_providers.dart';
 import '../../chat/state/chat_controller.dart';
+import '../../chat/state/chat_providers.dart';
 import '../../chat/ui/chat_tab.dart';
 import '../../profile/state/profile_providers.dart';
 import '../../swipe/ui/swipe_page.dart';
@@ -17,6 +18,13 @@ class HomePage extends ConsumerStatefulWidget {
 
 class _HomePageState extends ConsumerState<HomePage> {
   var _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Messages written before the app was closed, or while offline, go out now.
+    ref.read(chatOutboxProvider).kick();
+  }
 
   @override
   Widget build(BuildContext context) {

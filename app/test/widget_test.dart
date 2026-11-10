@@ -5,6 +5,8 @@ import 'package:sportify/app.dart';
 import 'package:sportify/features/auth/data/auth_repository.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/chat/data/chat_repository.dart';
+import 'package:sportify/features/chat/data/chat_store.dart';
+import 'package:sportify/features/chat/state/chat_providers.dart';
 import 'package:sportify/features/auth/ui/auth_page.dart';
 import 'package:sportify/features/home/ui/home_page.dart';
 import 'package:sportify/features/onboarding/ui/onboarding_page.dart';
@@ -39,17 +41,17 @@ Widget _app(
   FakeProfileRepository? profiles,
   FakeSwipeRepository? swipes,
   FakeChatRepository? chats,
-}) =>
-    ProviderScope(
-      overrides: [
-        authRepositoryProvider.overrideWithValue(auth ?? FakeAuthRepository()),
-        profileRepositoryProvider.overrideWithValue(profiles ?? FakeProfileRepository(profile: _profile)),
-        swipeRepositoryProvider.overrideWithValue(swipes ?? FakeSwipeRepository()),
-        chatRepositoryProvider.overrideWithValue(chats ?? FakeChatRepository()),
-        sessionProvider.overrideWith((ref) => sessions),
-      ],
-      child: const SportifyApp(),
-    );
+}) => ProviderScope(
+  overrides: [
+    authRepositoryProvider.overrideWithValue(auth ?? FakeAuthRepository()),
+    profileRepositoryProvider.overrideWithValue(profiles ?? FakeProfileRepository(profile: _profile)),
+    swipeRepositoryProvider.overrideWithValue(swipes ?? FakeSwipeRepository()),
+    chatRepositoryProvider.overrideWithValue(chats ?? FakeChatRepository()),
+    chatStoreProvider.overrideWithValue(MemoryChatStore()),
+    sessionProvider.overrideWith((ref) => sessions),
+  ],
+  child: const SportifyApp(),
+);
 
 void main() {
   testWidgets('shows a spinner until the session is known', (tester) async {
@@ -148,9 +150,11 @@ void main() {
   });
 
   testWidgets('the home page opens on the swipe deck', (tester) async {
-    final swipes = FakeSwipeRepository(batches: [
-      [candidate('c1', name: 'Ana')],
-    ]);
+    final swipes = FakeSwipeRepository(
+      batches: [
+        [candidate('c1', name: 'Ana')],
+      ],
+    );
     await tester.pumpWidget(_app(Stream.value(_session), swipes: swipes));
     await tester.pumpAndSettle();
 
@@ -161,9 +165,11 @@ void main() {
   });
 
   testWidgets('the tabs switch, and the swipe deck is still there when you come back', (tester) async {
-    final swipes = FakeSwipeRepository(batches: [
-      [candidate('c1', name: 'Ana')],
-    ]);
+    final swipes = FakeSwipeRepository(
+      batches: [
+        [candidate('c1', name: 'Ana')],
+      ],
+    );
     await tester.pumpWidget(_app(Stream.value(_session), swipes: swipes));
     await tester.pumpAndSettle();
 

@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/state/auth_providers.dart';
 import '../data/chat_models.dart';
+import '../data/chat_outbox.dart';
 import '../data/chat_repository.dart';
+import '../data/chat_store.dart';
+import 'chat_providers.dart';
 
 /// A random version 4 UUID, made on the device for each message. The server stores
 /// one message per (sender, client id), so sending the same one again is harmless.
@@ -21,7 +24,10 @@ String newClientId() {
 /// Overridden in tests to get predictable ids.
 final clientIdGeneratorProvider = Provider<String Function()>((ref) => newClientId);
 
-enum SendStatus { sent, sending, failed }
+/// `sending` is being sent right now; `queued` could not reach the server and waits for
+/// the connection (it is kept on the device and sent by itself); `failed` was refused by
+/// the server and will not be sent.
+enum SendStatus { sent, sending, queued, failed }
 
 /// A message as shown: either stored on the server (`sent`) or still local.
 class ChatMessage {
@@ -35,7 +41,6 @@ class ChatMessage {
     this.id,
     this.seq,
     this.failure,
-    this.retryable = true,
   });
 
   final String clientId;
@@ -49,44 +54,47 @@ class ChatMessage {
   final String? id;
   final int? seq;
 
-  /// Why a failed message was not sent, for the person to read.
+  /// Why a failed message was refused, for the person to read.
   final String? failure;
 
-  /// Whether trying again could work.
-  final bool retryable;
-
-  ChatMessage copyWith({SendStatus? status, String? failure, bool? retryable}) => ChatMessage(
-        clientId: clientId,
-        senderId: senderId,
-        body: body,
-        createdAt: createdAt,
-        mine: mine,
-        id: id,
-        seq: seq,
-        status: status ?? this.status,
-        failure: failure ?? this.failure,
-        retryable: retryable ?? this.retryable,
-      );
+  ChatMessage copyWith({SendStatus? status, String? failure}) => ChatMessage(
+    clientId: clientId,
+    senderId: senderId,
+    body: body,
+    createdAt: createdAt,
+    mine: mine,
+    id: id,
+    seq: seq,
+    status: status ?? this.status,
+    failure: failure ?? this.failure,
+  );
 }
 
 class ChatState {
-  const ChatState({this.messages = const [], this.loading = true, this.error});
+  const ChatState({this.messages = const [], this.loading = true, this.error, this.offline = false});
 
   /// Oldest first: what the server stored in `seq` order, then what is still being sent.
   final List<ChatMessage> messages;
   final bool loading;
+
+  /// Set when there is nothing to show and the conversation could not be loaded.
   final String? error;
 
-  ChatState copyWith({List<ChatMessage>? messages, bool? loading, Object? error = _keep}) => ChatState(
-        messages: messages ?? this.messages,
-        loading: loading ?? this.loading,
-        error: identical(error, _keep) ? this.error : error as String?,
-      );
+  /// The server could not be reached, so what is shown is what was saved on this device.
+  final bool offline;
+
+  ChatState copyWith({List<ChatMessage>? messages, bool? loading, Object? error = _keep, bool? offline}) => ChatState(
+    messages: messages ?? this.messages,
+    loading: loading ?? this.loading,
+    error: identical(error, _keep) ? this.error : error as String?,
+    offline: offline ?? this.offline,
+  );
 }
 
 const _keep = Object();
 
-/// One conversation: its history, new messages as they arrive, and sending.
+/// One conversation: what was saved on the device, then what the server has, new
+/// messages as they arrive, and sending through the outbox.
 class ChatController extends Notifier<ChatState> {
   ChatController(this.otherId);
 
@@ -94,24 +102,48 @@ class ChatController extends Notifier<ChatState> {
 
   late final String _me = ref.read(currentUserIdProvider) ?? '';
   StreamSubscription<Message>? _live;
+  StreamSubscription<OutboxEvent>? _outboxEvents;
+  var _connectedBefore = false;
 
   ChatRepository get _repo => ref.read(chatRepositoryProvider);
+  ChatStore get _store => ref.read(chatStoreProvider);
+  ChatOutbox get _outbox => ref.read(chatOutboxProvider);
 
   @override
   ChatState build() {
     // Listen before loading, so a message that arrives during the load is not missed.
-    _live = _repo.incoming(otherId).listen(_onLive);
-    ref.onDispose(() => _live?.cancel());
+    _live = _repo.incoming(otherId, onSubscribed: _onSubscribed).listen(_onLive);
+    _outboxEvents = _outbox.events.listen(_onOutbox);
+    ref.onDispose(() {
+      _live?.cancel();
+      _outboxEvents?.cancel();
+    });
     Future.microtask(_load);
     return const ChatState();
   }
 
   Future<void> reload() {
-    state = state.copyWith(loading: true, error: null);
-    return _load();
+    state = state.copyWith(loading: state.messages.isEmpty, error: null);
+    return _fetch();
   }
 
   Future<void> _load() async {
+    // What is on the device shows first, so the conversation opens at once and can be read offline.
+    final saved = await _store.cachedMessages(_me, otherId);
+    final waiting = await _store.outbox(_me, otherId: otherId);
+    if (!ref.mounted) return;
+    var messages = state.messages;
+    for (final m in saved) {
+      messages = _merge(messages, _stored(m));
+    }
+    for (final e in waiting) {
+      messages = _merge(messages, _fromOutbox(e));
+    }
+    state = state.copyWith(messages: messages, loading: messages.isEmpty);
+    await _fetch();
+  }
+
+  Future<void> _fetch() async {
     try {
       final history = await _repo.fetchMessages(otherId);
       if (!ref.mounted) return;
@@ -119,29 +151,71 @@ class ChatController extends Notifier<ChatState> {
       for (final m in history) {
         messages = _merge(messages, _stored(m));
       }
-      state = state.copyWith(messages: messages, loading: false, error: null);
+      state = state.copyWith(messages: messages, loading: false, error: null, offline: false);
+      await _store.cacheMessages(_me, otherId, history);
     } catch (_) {
       if (!ref.mounted) return;
-      state = state.copyWith(loading: false, error: 'Could not load the conversation.');
+      // With something saved to show, the person can still read; otherwise it is an error.
+      state = state.messages.isNotEmpty
+          ? state.copyWith(loading: false, offline: true)
+          : state.copyWith(loading: false, error: 'Could not load the conversation.');
     }
   }
 
-  void _onLive(Message m) => state = state.copyWith(messages: _merge(state.messages, _stored(m)));
+  /// The live connection was established. Messages sent while it was down are not replayed,
+  /// so a reconnection fetches what was missed, and tries anything waiting to be sent. The
+  /// first connection needs neither: the history is loaded anyway.
+  void _onSubscribed() {
+    if (_connectedBefore) {
+      _outbox.kick();
+      unawaited(_fetch());
+    }
+    _connectedBefore = true;
+  }
+
+  void _onLive(Message m) {
+    state = state.copyWith(messages: _merge(state.messages, _stored(m)));
+    unawaited(_store.cacheMessages(_me, otherId, [m]));
+  }
+
+  void _onOutbox(OutboxEvent event) {
+    // The outbox serves every conversation; only react to this conversation's messages.
+    if (!state.messages.any((m) => m.mine && m.clientId == event.clientId)) return;
+    switch (event) {
+      case OutboxSent(:final message):
+        state = state.copyWith(messages: _merge(state.messages, _stored(message)));
+        unawaited(_store.cacheMessages(_me, otherId, [message]));
+      case OutboxDeferred():
+        _update(event.clientId, (m) => m.status == SendStatus.sent ? m : m.copyWith(status: SendStatus.queued));
+      case OutboxRefused(:final reason):
+        _update(event.clientId, (m) => m.copyWith(status: SendStatus.failed, failure: reason));
+    }
+  }
 
   ChatMessage _stored(Message m) => ChatMessage(
-        clientId: m.clientId,
-        id: m.id,
-        seq: m.seq,
-        senderId: m.senderId,
-        body: m.body,
-        createdAt: m.createdAt,
-        mine: m.senderId == _me,
-        status: SendStatus.sent,
-      );
+    clientId: m.clientId,
+    id: m.id,
+    seq: m.seq,
+    senderId: m.senderId,
+    body: m.body,
+    createdAt: m.createdAt,
+    mine: m.senderId == _me,
+    status: SendStatus.sent,
+  );
+
+  ChatMessage _fromOutbox(OutboxEntry e) => ChatMessage(
+    clientId: e.clientId,
+    senderId: _me,
+    body: e.body,
+    createdAt: e.createdAt,
+    mine: true,
+    status: e.status == OutboxStatus.failed ? SendStatus.failed : SendStatus.queued,
+    failure: e.failure,
+  );
 
   /// Adds [incoming], or replaces the copy that is already there: a message is the
-  /// same message when sender and client id match, whether it came from the history,
-  /// from the live stream (including the echo of my own send) or from the send call.
+  /// same message when sender and client id match, whether it came from the saved copy,
+  /// the history, the live stream (including the echo of my own send) or the outbox.
   List<ChatMessage> _merge(List<ChatMessage> list, ChatMessage incoming) {
     final others = [
       for (final m in list)
@@ -149,70 +223,73 @@ class ChatController extends Notifier<ChatState> {
     ];
     final stored = [...others.where((m) => m.seq != null), if (incoming.seq != null) incoming]
       ..sort((a, b) => a.seq!.compareTo(b.seq!));
-    // Messages still being sent keep the order they were written in, after the stored ones.
+    // Messages not yet stored keep the order they were written in, after the stored ones.
     final local = [...others.where((m) => m.seq == null), if (incoming.seq == null) incoming];
     return [...stored, ...local];
   }
 
   void _update(String clientId, ChatMessage Function(ChatMessage) change) {
-    state = state.copyWith(messages: [for (final m in state.messages) m.clientId == clientId && m.mine ? change(m) : m]);
+    state = state.copyWith(
+      messages: [for (final m in state.messages) m.clientId == clientId && m.mine ? change(m) : m],
+    );
   }
 
-  /// Shows the message at once and sends it in the background; if that fails the
-  /// message stays, marked as failed, and [retry] sends it again.
+  /// Shows the message at once and hands it to the outbox, which saves it on the device
+  /// and sends it, again and again if need be, until the server has it.
   Future<void> send(String text) async {
     final body = text.trim();
     if (body.isEmpty) return;
     final clientId = ref.read(clientIdGeneratorProvider)();
-    final pending = ChatMessage(
-      clientId: clientId,
-      senderId: _me,
-      body: body,
-      createdAt: DateTime.now(),
-      mine: true,
-      status: SendStatus.sending,
+    final createdAt = DateTime.now().toUtc();
+    state = state.copyWith(
+      messages: _merge(
+        state.messages,
+        ChatMessage(
+          clientId: clientId,
+          senderId: _me,
+          body: body,
+          createdAt: createdAt,
+          mine: true,
+          status: SendStatus.sending,
+        ),
+      ),
     );
-    state = state.copyWith(messages: _merge(state.messages, pending));
-    await _deliver(clientId, body);
+    await _outbox.send(otherId, body, clientId, createdAt);
   }
 
-  /// Sends a failed message again with the same client id, so it can never be posted twice.
-  Future<void> retry(String clientId) async {
-    final index = state.messages.indexWhere((m) => m.clientId == clientId && m.mine);
-    if (index < 0) return;
-    final message = state.messages[index];
-    if (message.status != SendStatus.failed || !message.retryable) return;
-    _update(clientId, (m) => m.copyWith(status: SendStatus.sending));
-    await _deliver(clientId, message.body);
-  }
-
-  Future<void> _deliver(String clientId, String body) async {
-    try {
-      final stored = await _repo.send(otherId, body, clientId);
-      if (!ref.mounted) return;
-      state = state.copyWith(messages: _merge(state.messages, _stored(stored)));
-    } catch (e) {
-      if (!ref.mounted) return;
-      final failure = e is ChatFailure ? e : null;
-      // If the live copy already confirmed it, the failure is stale news.
-      _update(
-        clientId,
-        (m) => m.status == SendStatus.sent
-            ? m
-            : m.copyWith(
-                status: SendStatus.failed,
-                failure: failure?.message ?? 'Not sent. Check your connection.',
-                retryable: failure?.retryable ?? true,
-              ),
-      );
-    }
+  /// Removes a message the server refused. A message still waiting to be sent stays.
+  Future<void> discard(String clientId) async {
+    final message = state.messages.where((m) => m.mine && m.clientId == clientId).firstOrNull;
+    if (message == null || message.status != SendStatus.failed) return;
+    state = state.copyWith(
+      messages: [
+        for (final m in state.messages)
+          if (m != message) m,
+      ],
+    );
+    await _store.removeFromOutbox(_me, clientId);
   }
 }
 
-final chatControllerProvider = NotifierProvider.autoDispose.family<ChatController, ChatState, String>(ChatController.new);
+final chatControllerProvider = NotifierProvider.autoDispose.family<ChatController, ChatState, String>(
+  ChatController.new,
+);
 
-/// The chat list: the caller's matches, most recent activity first.
+/// The chat list: the caller's matches, most recent activity first. Without a connection
+/// it shows the list as last seen.
 final conversationsProvider = FutureProvider.autoDispose<List<Conversation>>(
-  (ref) => ref.watch(chatRepositoryProvider).fetchConversations(),
+  (ref) async {
+    final store = ref.watch(chatStoreProvider);
+    final me = ref.watch(currentUserIdProvider);
+    try {
+      final list = await ref.watch(chatRepositoryProvider).fetchConversations();
+      if (me != null) await store.cacheConversations(me, list);
+      return list;
+    } catch (_) {
+      final saved = me == null ? <Conversation>[] : await store.cachedConversations(me);
+      if (saved.isNotEmpty) return saved;
+      rethrow;
+    }
+  },
   retry: (_, _) => null, // the screen has its own "Try again"
 );

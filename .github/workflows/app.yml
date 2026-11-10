@@ -26,6 +26,15 @@ jobs:
           channel: stable
           cache: true
 
+      # The local database package downloads a native SQLite library the first time
+      # tests run, and checks it against a pinned hash. That check must stay; instead
+      # of downloading on every run (one run failed on a corrupted download), keep the
+      # downloaded file between runs. The key changes when the packages change.
+      - uses: actions/cache@v6
+        with:
+          path: app/.dart_tool/hooks_runner/shared
+          key: native-assets-${{ runner.os }}-${{ hashFiles('app/pubspec.lock') }}
+
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test

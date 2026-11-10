@@ -66,7 +66,11 @@ class ChatRepository {
 
   /// New messages of this conversation as they are stored, over a realtime connection.
   /// Listening opens the connection; cancelling closes it.
-  Stream<Message> incoming(String otherId) {
+  ///
+  /// [onSubscribed] is called every time the connection is established, including after
+  /// it dropped and came back. Messages sent while it was down are not replayed, so the
+  /// caller should fetch what it missed.
+  Stream<Message> incoming(String otherId, {void Function()? onSubscribed}) {
     final (low, high) = _pair(otherId);
     final controller = StreamController<Message>();
     RealtimeChannel? channel;
@@ -85,7 +89,9 @@ class ChatRepository {
               if (row['user_high'] == high) controller.add(Message.fromJson(row));
             },
           )
-          .subscribe();
+          .subscribe((status, _) {
+            if (status == RealtimeSubscribeStatus.subscribed) onSubscribed?.call();
+          });
     };
     controller.onCancel = () async {
       final open = channel;

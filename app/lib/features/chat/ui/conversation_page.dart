@@ -43,14 +43,20 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
     final Widget body;
     if (state.messages.isNotEmpty) {
       // reverse: the list starts at the bottom, so the newest message is in view.
-      body = ListView.builder(
+      final list = ListView.builder(
         reverse: true,
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
         itemCount: state.messages.length,
         itemBuilder: (context, index) {
           final message = state.messages[state.messages.length - 1 - index];
-          return _Bubble(message: message, onRetry: () => controller.retry(message.clientId));
+          return _Bubble(message: message, onDiscard: () => controller.discard(message.clientId));
         },
+      );
+      body = Column(
+        children: [
+          if (state.offline) _OfflineBanner(onRetry: controller.reload),
+          Expanded(child: list),
+        ],
       );
     } else if (state.loading) {
       body = const Center(child: CircularProgressIndicator());
@@ -125,11 +131,38 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
   }
 }
 
+/// Shown when the server cannot be reached and what is on screen is the saved copy.
+class _OfflineBanner extends StatelessWidget {
+  const _OfflineBanner({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Material(
+      key: const Key('offline-banner'),
+      color: scheme.tertiary.withValues(alpha: 0.35),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          children: [
+            const Icon(Icons.cloud_off, size: 16),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Offline. Showing saved messages.', style: TextStyle(fontSize: 13))),
+            TextButton(key: const Key('offline-retry'), onPressed: onRetry, child: const Text('Retry')),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.onRetry});
+  const _Bubble({required this.message, required this.onDiscard});
 
   final ChatMessage message;
-  final VoidCallback onRetry;
+  final VoidCallback onDiscard;
 
   @override
   Widget build(BuildContext context) {
@@ -174,7 +207,8 @@ class _Bubble extends StatelessWidget {
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
                   ),
                 ),
-              if (failed) _FailedNote(message: message, onRetry: onRetry),
+              if (message.status == SendStatus.queued) _QueuedNote(clientId: message.clientId),
+              if (failed) _FailedNote(message: message, onDiscard: onDiscard),
             ],
           ),
         ),
@@ -183,31 +217,63 @@ class _Bubble extends StatelessWidget {
   }
 }
 
+/// A message that could not reach the server. It is kept on the device and goes out by
+/// itself when the connection returns, so there is nothing for the person to do.
+class _QueuedNote extends StatelessWidget {
+  const _QueuedNote({required this.clientId});
+
+  final String clientId;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55);
+    return Padding(
+      key: Key('queued-$clientId'),
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.schedule, size: 13, color: muted),
+          const SizedBox(width: 4),
+          Text('Waiting for connection', style: TextStyle(color: muted, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A message the server refused. Sending it again would be refused again, so the only
+/// choice is to remove it.
 class _FailedNote extends StatelessWidget {
-  const _FailedNote({required this.message, required this.onRetry});
+  const _FailedNote({required this.message, required this.onDiscard});
 
   final ChatMessage message;
-  final VoidCallback onRetry;
+  final VoidCallback onDiscard;
 
   @override
   Widget build(BuildContext context) {
     final error = Theme.of(context).colorScheme.error;
-    final note = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.error_outline, size: 14, color: error),
-        const SizedBox(width: 4),
-        Flexible(child: Text(message.failure ?? 'Not sent.', style: TextStyle(color: error, fontSize: 12))),
-        if (message.retryable) ...[
-          const SizedBox(width: 8),
-          Text('Retry', style: TextStyle(color: error, fontSize: 12, fontWeight: FontWeight.bold)),
-        ],
-      ],
-    );
     return Padding(
       padding: const EdgeInsets.only(top: 2),
-      // Only a message that could work on a second try is tappable.
-      child: message.retryable ? InkWell(key: Key('retry-${message.clientId}'), onTap: onRetry, child: note) : note,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.error_outline, size: 14, color: error),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(message.failure ?? 'Not sent.', style: TextStyle(color: error, fontSize: 12)),
+          ),
+          const SizedBox(width: 8),
+          InkWell(
+            key: Key('discard-${message.clientId}'),
+            onTap: onDiscard,
+            child: Text(
+              'Discard',
+              style: TextStyle(color: error, fontSize: 12, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

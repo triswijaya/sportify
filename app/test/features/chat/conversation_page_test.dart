@@ -6,13 +6,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sportify/core/theme.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/chat/data/chat_repository.dart';
+import 'package:sportify/features/chat/data/chat_store.dart';
 import 'package:sportify/features/chat/state/chat_controller.dart';
+import 'package:sportify/features/chat/state/chat_providers.dart';
 import 'package:sportify/features/chat/ui/conversation_page.dart';
 
 import '../../support/fake_chat_repository.dart';
 
 void main() {
   late FakeChatRepository repo;
+  late MemoryChatStore store;
   var ids = 0;
 
   /// A 402 x 874 phone screen with the conversation open.
@@ -25,10 +28,14 @@ void main() {
       ProviderScope(
         overrides: [
           chatRepositoryProvider.overrideWithValue(repo),
+          chatStoreProvider.overrideWithValue(store),
           currentUserIdProvider.overrideWithValue('me'),
           clientIdGeneratorProvider.overrideWithValue(() => 'cid-${++ids}'),
         ],
-        child: MaterialApp(theme: buildTheme(), home: const ConversationPage(otherId: 'them', name: 'Rani')),
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: const ConversationPage(otherId: 'them', name: 'Rani'),
+        ),
       ),
     );
     await tester.pumpAndSettle();
@@ -37,6 +44,7 @@ void main() {
   setUp(() {
     ids = 0;
     repo = FakeChatRepository();
+    store = MemoryChatStore();
   });
 
   Finder bubble(String clientId) => find.byKey(Key('msg-$clientId'));
@@ -131,7 +139,7 @@ void main() {
   });
 
   group('when a message is not sent', () {
-    testWidgets('it stays, says so, and tapping it tries again', (tester) async {
+    testWidgets('it stays, says it is waiting, and goes out by itself when the connection is back', (tester) async {
       repo.sendError = StateError('offline');
       await pumpPage(tester);
       await type(tester, 'Hello');
@@ -139,18 +147,20 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Hello'), findsOneWidget);
-      expect(find.text('Not sent. Check your connection.'), findsOneWidget);
+      expect(find.byKey(const Key('queued-cid-1')), findsOneWidget);
+      expect(find.text('Waiting for connection'), findsOneWidget);
 
       repo.sendError = null;
-      await tester.tap(find.byKey(const Key('retry-cid-1')));
+      await tester.pump(const Duration(seconds: 3)); // the outbox tries again by itself
       await tester.pumpAndSettle();
 
-      expect(find.text('Not sent. Check your connection.'), findsNothing);
+      expect(find.byKey(const Key('queued-cid-1')), findsNothing);
       expect(find.text('Hello'), findsOneWidget); // still one bubble
-      expect(repo.sent.map((s) => s.clientId), ['cid-1', 'cid-1']);
+      expect(repo.sent.map((s) => s.clientId).toSet(), {'cid-1'}); // the same message each time
+      expect(repo.storedCount, 1);
     });
 
-    testWidgets('a refusal that cannot be fixed says why and offers no retry', (tester) async {
+    testWidgets('a refusal that cannot be fixed says why and can be discarded', (tester) async {
       repo.sendError = const ChatFailure(ChatFailureKind.notMatched, 'You can only message someone you matched with.');
       await pumpPage(tester);
       await type(tester, 'Hello');
@@ -158,7 +168,50 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('You can only message someone you matched with.'), findsOneWidget);
-      expect(find.byKey(const Key('retry-cid-1')), findsNothing);
+      expect(find.byKey(const Key('queued-cid-1')), findsNothing);
+
+      await tester.tap(find.byKey(const Key('discard-cid-1')));
+      await tester.pumpAndSettle();
+      expect(find.text('Hello'), findsNothing);
+      expect(find.text('Say hi to Rani'), findsOneWidget);
+    });
+  });
+
+  group('without a connection', () {
+    testWidgets('the saved messages are shown with an offline notice, and Retry brings the rest', (tester) async {
+      await store.cacheMessages('me', 'them', [theirs(1, 'Saved earlier', clientId: 't1')]);
+      repo.fetchError = StateError('offline');
+      await pumpPage(tester);
+
+      expect(find.text('Saved earlier'), findsOneWidget);
+      expect(find.byKey(const Key('offline-banner')), findsOneWidget);
+
+      repo
+        ..fetchError = null
+        ..history['them'] = [theirs(1, 'Saved earlier', clientId: 't1'), theirs(2, 'Newer', clientId: 't2')];
+      await tester.tap(find.byKey(const Key('offline-retry')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Newer'), findsOneWidget);
+      expect(find.byKey(const Key('offline-banner')), findsNothing);
+    });
+
+    testWidgets('a message written earlier and never sent is still shown, waiting', (tester) async {
+      repo.fetchError = StateError('offline');
+      repo.sendError = StateError('offline');
+      await store.enqueue(
+        'me',
+        OutboxEntry(
+          clientId: 'old-1',
+          otherId: 'them',
+          body: 'Written on the train',
+          createdAt: DateTime.utc(2026, 11, 10, 7),
+        ),
+      );
+      await pumpPage(tester);
+
+      expect(find.text('Written on the train'), findsOneWidget);
+      expect(find.byKey(const Key('queued-old-1')), findsOneWidget);
     });
   });
 }

@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sportify/core/theme.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/chat/data/chat_repository.dart';
+import 'package:sportify/features/chat/data/chat_store.dart';
+import 'package:sportify/features/chat/state/chat_providers.dart';
 import 'package:sportify/features/chat/ui/conversation_page.dart';
 import 'package:sportify/features/profile/data/profile_repository.dart';
 import 'package:sportify/features/swipe/data/candidate.dart';
@@ -30,18 +32,24 @@ void main() {
           swipeRepositoryProvider.overrideWithValue(repo),
           profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
           chatRepositoryProvider.overrideWithValue(FakeChatRepository()),
+          chatStoreProvider.overrideWithValue(MemoryChatStore()),
           currentUserIdProvider.overrideWithValue('me'),
         ],
-        child: MaterialApp(theme: buildTheme(), home: const Scaffold(body: SwipePage())),
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: const Scaffold(body: SwipePage()),
+        ),
       ),
     );
     await tester.pumpAndSettle();
   }
 
   setUp(() {
-    repo = FakeSwipeRepository(batches: [
-      [candidate('c1', name: 'Ana', score: 92, bio: 'Loves doubles'), candidate('c2', name: 'Ben')],
-    ]);
+    repo = FakeSwipeRepository(
+      batches: [
+        [candidate('c1', name: 'Ana', score: 92, bio: 'Loves doubles'), candidate('c2', name: 'Ben')],
+      ],
+    );
   });
 
   Finder card(String id) => find.byKey(Key('card-$id'));
@@ -286,7 +294,8 @@ void main() {
 
       repo
         ..fetchError = null
-        ..batches.clear() // the failed load did not use up the first batch
+        ..batches
+            .clear() // the failed load did not use up the first batch
         ..batches.add([candidate('n1', name: 'Newcomer')]);
       await tester.tap(find.byKey(const Key('retry')));
       await tester.pumpAndSettle();
