@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../auth/state/auth_providers.dart';
 import '../../profile/state/profile_providers.dart';
 import '../data/open_play.dart';
 import '../state/open_play_controller.dart';
 import 'create_open_play_page.dart';
+import 'game_card.dart';
 import 'open_play_detail_page.dart';
 
 /// Games anyone can join, soonest first.
@@ -65,6 +67,7 @@ class OpenPlayTab extends ConsumerWidget {
     final s = ref.watch(openPlayControllerProvider);
     final controller = ref.read(openPlayControllerProvider.notifier);
     final visible = s.visible(DateTime.now());
+    final me = ref.watch(currentUserIdProvider);
 
     ref.listen(openPlayControllerProvider.select((s) => s.message), (_, text) {
       if (text == null) return;
@@ -109,8 +112,9 @@ class OpenPlayTab extends ConsumerWidget {
                 ),
               ),
             for (final game in visible)
-              _GameCard(
+              GameCard(
                 game: game,
+                isMine: game.hostId == me,
                 onJoin: () => controller.join(game.id),
                 onOpen: () =>
                     Navigator.of(context)
@@ -184,79 +188,6 @@ class OpenPlayTab extends ConsumerWidget {
           ),
           Expanded(child: body),
         ],
-      ),
-    );
-  }
-}
-
-class _GameCard extends StatelessWidget {
-  const _GameCard({required this.game, required this.onJoin, required this.onOpen});
-
-  final OpenPlay game;
-  final VoidCallback onJoin;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.65);
-    final label = game.joined ? 'Joined' : (game.isFull ? 'Full' : 'Join');
-
-    Widget line(IconData icon, String text) => Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: muted),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(text, style: TextStyle(color: muted)),
-          ),
-        ],
-      ),
-    );
-
-    return Card(
-      margin: const EdgeInsets.only(top: 8),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: Key('open-${game.id}'),
-        onTap: onOpen,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(game.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                  ),
-                  const SizedBox(width: 8),
-                  Chip(label: Text(game.sportName), visualDensity: VisualDensity.compact),
-                ],
-              ),
-              line(Icons.schedule, formatStart(game.startsAt.toLocal())),
-              line(Icons.place_outlined, game.venueName),
-              line(Icons.person_outline, 'Hosted by ${game.hostName}'),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      '${game.players} of ${game.maxPlayers} players',
-                      style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                  FilledButton(
-                    key: Key('join-${game.id}'),
-                    onPressed: game.joined || game.isFull ? null : onJoin,
-                    child: Text(label),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

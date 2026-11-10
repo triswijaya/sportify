@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/sport_icon.dart';
 import '../../profile/data/models.dart';
 import '../../profile/state/profile_providers.dart';
 import '../state/onboarding_controller.dart';
@@ -175,20 +176,6 @@ class _ChoiceCard extends StatelessWidget {
   }
 }
 
-// The app maps a sport's stable slug to an icon; the name comes from the database.
-IconData _sportIcon(String slug) => switch (slug) {
-      'badminton' || 'tennis' || 'padel' || 'table_tennis' => Icons.sports_tennis,
-      'football' => Icons.sports_soccer,
-      'running' => Icons.directions_run,
-      'basketball' => Icons.sports_basketball,
-      'golf' => Icons.sports_golf,
-      'gym' => Icons.fitness_center,
-      'yoga_pilates' => Icons.self_improvement,
-      'swimming' => Icons.pool,
-      'cycling' => Icons.directions_bike,
-      _ => Icons.sports,
-    };
-
 class _SportsStep extends ConsumerWidget {
   const _SportsStep({required this.state});
 
@@ -220,7 +207,7 @@ class _SportsStep extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(_sportIcon(sport.slug), size: 32),
+                  Icon(sportIcon(sport.slug), size: 32),
                   const SizedBox(height: 8),
                   Text(sport.name, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w600)),
                 ],

@@ -15,8 +15,8 @@ import '../../support/fake_open_play_repository.dart';
 void main() {
   late FakeOpenPlayRepository repo;
 
-  Future<void> pumpTab(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(402, 874);
+  Future<void> pumpTab(WidgetTester tester, {double height = 874}) async {
+    tester.view.physicalSize = Size(402, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
@@ -48,7 +48,7 @@ void main() {
     expect(find.text('Evening doubles'), findsOneWidget);
     expect(find.text('GOR Senayan'), findsOneWidget);
     expect(find.textContaining('Rani'), findsWidgets);
-    expect(find.text('2 of 4 players'), findsOneWidget);
+    expect(find.text('2/4'), findsOneWidget);
     expect(find.text('Badminton'), findsWidgets);
     expect(find.text(formatStart(DateTime.utc(2026, 11, 14, 11).toLocal())), findsOneWidget);
     expect(tester.widget<FilledButton>(join('a')).onPressed, isNotNull);
@@ -67,13 +67,13 @@ void main() {
     await tester.tap(join('a'));
     await tester.pump();
 
-    expect(find.text('3 of 4 players'), findsOneWidget); // before the server answered
+    expect(find.text('3/4'), findsOneWidget); // before the server answered
     expect(find.text('Joined'), findsOneWidget);
     expect(tester.widget<FilledButton>(join('a')).onPressed, isNull);
 
     repo.hold!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('3 of 4 players'), findsOneWidget);
+    expect(find.text('3/4'), findsOneWidget);
     expect(find.text('Joined'), findsOneWidget);
   });
 
@@ -149,14 +149,14 @@ void main() {
     Finder card(String title) => find.text(title);
 
     testWidgets('starts on All', (tester) async {
-      await pumpTab(tester);
+      await pumpTab(tester, height: 1800);
       for (final t in ['Evening doubles', 'Packed court', 'Run club', 'Lunch rally']) {
         expect(card(t), findsOneWidget, reason: t);
       }
     });
 
     testWidgets('Open hides full games, Full shows only them', (tester) async {
-      await pumpTab(tester);
+      await pumpTab(tester, height: 1800);
 
       await chip(tester, 'open');
       expect(card('Packed court'), findsNothing);
@@ -170,7 +170,7 @@ void main() {
     testWidgets('Today keeps games on today\'s date', (tester) async {
       // Skip near midnight: a game one minute ahead may already be tomorrow.
       if (DateTime.now().add(const Duration(minutes: 1)).day != DateTime.now().day) return;
-      await pumpTab(tester);
+      await pumpTab(tester, height: 1800);
 
       await chip(tester, 'today');
       expect(card('Lunch rally'), findsOneWidget);
@@ -178,7 +178,7 @@ void main() {
     });
 
     testWidgets('My games keeps the ones I am in', (tester) async {
-      await pumpTab(tester);
+      await pumpTab(tester, height: 1800);
 
       await chip(tester, 'mine');
       expect(card('Run club'), findsOneWidget);
@@ -186,7 +186,7 @@ void main() {
     });
 
     testWidgets('search narrows by title, venue or sport as you type', (tester) async {
-      await pumpTab(tester);
+      await pumpTab(tester, height: 1800);
 
       await tester.enterText(find.byKey(const Key('open-play-search')), 'running');
       await tester.pumpAndSettle();
@@ -199,7 +199,7 @@ void main() {
     });
 
     testWidgets('a chip and a search work together, and an empty result says so', (tester) async {
-      await pumpTab(tester);
+      await pumpTab(tester, height: 1800);
 
       await chip(tester, 'mine');
       await tester.enterText(find.byKey(const Key('open-play-search')), 'doubles');
