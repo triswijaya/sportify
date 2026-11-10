@@ -81,7 +81,7 @@ void main() {
     repo.games = [game('b', players: 4, maxPlayers: 4)];
     await pumpTab(tester);
 
-    expect(find.text('Full'), findsOneWidget);
+    expect(find.descendant(of: join('b'), matching: find.text('Full')), findsOneWidget);
     expect(tester.widget<FilledButton>(join('b')).onPressed, isNull);
   });
 
@@ -95,7 +95,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('This game is full.'), findsOneWidget);
-    expect(find.text('Full'), findsOneWidget);
+    expect(find.descendant(of: join('b'), matching: find.text('Full')), findsOneWidget);
   });
 
   testWidgets('a failed load shows the reason and Try again recovers', (tester) async {
@@ -123,5 +123,90 @@ void main() {
     expect(repo.fetchCalls.last, 'running');
     expect(find.text('Run club'), findsOneWidget);
     expect(find.text('Evening doubles'), findsNothing);
+  });
+
+  group('chips and search', () {
+    // Local times, so Today means the date on the test machine.
+    final today = DateTime.now().add(const Duration(minutes: 1));
+    final nextWeek = DateTime.now().add(const Duration(days: 7));
+
+    setUp(() {
+      repo.games = [
+        game('a', title: 'Evening doubles', startsAt: nextWeek.toUtc(), players: 2, maxPlayers: 4),
+        game('b', title: 'Packed court', startsAt: nextWeek.toUtc(), players: 4, maxPlayers: 4),
+        game('c', title: 'Run club', sportName: 'Running', startsAt: nextWeek.toUtc(), joined: true),
+        game('d', title: 'Lunch rally', startsAt: today.toUtc()),
+      ];
+    });
+
+    Future<void> chip(WidgetTester tester, String name) async {
+      await tester.ensureVisible(find.byKey(Key('chip-$name'))); // the row scrolls sideways
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('chip-$name')));
+      await tester.pumpAndSettle();
+    }
+
+    Finder card(String title) => find.text(title);
+
+    testWidgets('starts on All', (tester) async {
+      await pumpTab(tester);
+      for (final t in ['Evening doubles', 'Packed court', 'Run club', 'Lunch rally']) {
+        expect(card(t), findsOneWidget, reason: t);
+      }
+    });
+
+    testWidgets('Open hides full games, Full shows only them', (tester) async {
+      await pumpTab(tester);
+
+      await chip(tester, 'open');
+      expect(card('Packed court'), findsNothing);
+      expect(card('Evening doubles'), findsOneWidget);
+
+      await chip(tester, 'full');
+      expect(card('Packed court'), findsOneWidget);
+      expect(card('Evening doubles'), findsNothing);
+    });
+
+    testWidgets('Today keeps games on today\'s date', (tester) async {
+      // Skip near midnight: a game one minute ahead may already be tomorrow.
+      if (DateTime.now().add(const Duration(minutes: 1)).day != DateTime.now().day) return;
+      await pumpTab(tester);
+
+      await chip(tester, 'today');
+      expect(card('Lunch rally'), findsOneWidget);
+      expect(card('Evening doubles'), findsNothing);
+    });
+
+    testWidgets('My games keeps the ones I am in', (tester) async {
+      await pumpTab(tester);
+
+      await chip(tester, 'mine');
+      expect(card('Run club'), findsOneWidget);
+      expect(card('Evening doubles'), findsNothing);
+    });
+
+    testWidgets('search narrows by title, venue or sport as you type', (tester) async {
+      await pumpTab(tester);
+
+      await tester.enterText(find.byKey(const Key('open-play-search')), 'running');
+      await tester.pumpAndSettle();
+      expect(card('Run club'), findsOneWidget);
+      expect(card('Evening doubles'), findsNothing);
+
+      await tester.enterText(find.byKey(const Key('open-play-search')), '');
+      await tester.pumpAndSettle();
+      expect(card('Evening doubles'), findsOneWidget);
+    });
+
+    testWidgets('a chip and a search work together, and an empty result says so', (tester) async {
+      await pumpTab(tester);
+
+      await chip(tester, 'mine');
+      await tester.enterText(find.byKey(const Key('open-play-search')), 'doubles');
+      await tester.pumpAndSettle();
+
+      expect(find.text('No games match.'), findsOneWidget);
+      expect(find.text('No games coming up.'), findsNothing);
+    });
   });
 }

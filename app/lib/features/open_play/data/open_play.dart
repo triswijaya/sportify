@@ -45,6 +45,14 @@ class OpenPlay {
 
   bool get isFull => players >= maxPlayers;
 
+  /// Every word of [query] appears in the title, venue, sport or host name, in any order
+  /// and ignoring case. An empty query matches everything.
+  bool matchesSearch(String query) {
+    final words = query.toLowerCase().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    final text = '$title $venueName $sportName $hostName'.toLowerCase();
+    return words.every(text.contains);
+  }
+
   OpenPlay copyWith({int? players, bool? joined}) => OpenPlay(
     id: id,
     hostId: hostId,
@@ -59,6 +67,30 @@ class OpenPlay {
     joined: joined ?? this.joined,
   );
 }
+
+/// The chips above the list. They narrow what was loaded; the sport filter asks the server.
+enum GameFilter {
+  all('All'),
+  open('Open'),
+  full('Full'),
+  today('Today'),
+  mine('My games');
+
+  const GameFilter(this.label);
+
+  final String label;
+
+  /// [now] is local time: "today" is the calendar day on the phone.
+  bool matches(OpenPlay game, DateTime now) => switch (this) {
+    GameFilter.all => true,
+    GameFilter.open => !game.isFull,
+    GameFilter.full => game.isFull,
+    GameFilter.today => _sameDay(game.startsAt.toLocal(), now),
+    GameFilter.mine => game.joined,
+  };
+}
+
+bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

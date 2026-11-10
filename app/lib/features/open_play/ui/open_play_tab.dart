@@ -64,6 +64,7 @@ class OpenPlayTab extends ConsumerWidget {
     final theme = Theme.of(context);
     final s = ref.watch(openPlayControllerProvider);
     final controller = ref.read(openPlayControllerProvider.notifier);
+    final visible = s.visible(DateTime.now());
 
     ref.listen(openPlayControllerProvider.select((s) => s.message), (_, text) {
       if (text == null) return;
@@ -97,12 +98,17 @@ class OpenPlayTab extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           children: [
-            if (s.games.isEmpty)
+            if (visible.isEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 120),
-                child: Center(child: Text('No games coming up.', style: theme.textTheme.titleMedium)),
+                child: Center(
+                  child: Text(
+                    s.games.isEmpty ? 'No games coming up.' : 'No games match.',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
               ),
-            for (final game in s.games)
+            for (final game in visible)
               _GameCard(
                 game: game,
                 onJoin: () => controller.join(game.id),
@@ -142,6 +148,37 @@ class OpenPlayTab extends ConsumerWidget {
                   onPressed: () => _openFilter(context, ref),
                   icon: Badge(isLabelVisible: s.sport != null, child: const Icon(Icons.tune)),
                 ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: TextField(
+              key: const Key('open-play-search'),
+              onChanged: controller.setQuery,
+              textInputAction: TextInputAction.search,
+              decoration: const InputDecoration(
+                hintText: 'Search games, venue, or sport...',
+                prefixIcon: Icon(Icons.search),
+                isDense: true,
+              ),
+            ),
+          ),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            child: Row(
+              children: [
+                for (final f in GameFilter.values)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      key: Key('chip-${f.name}'),
+                      label: Text(f.label),
+                      selected: s.filter == f,
+                      onSelected: (_) => controller.setFilter(f),
+                    ),
+                  ),
               ],
             ),
           ),

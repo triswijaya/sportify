@@ -258,6 +258,45 @@ void main() {
     });
   });
 
+  group('narrowing the list', () {
+    final now = DateTime(2026, 11, 14, 10);
+
+    test('a chip and a search narrow what was loaded, without asking the server again', () async {
+      repo.games = [
+        game('a', title: 'Evening doubles', players: 2, maxPlayers: 4, joined: true),
+        game('b', title: 'Last spot', players: 4, maxPlayers: 4),
+        game('c', title: 'Run club', sportSlug: 'running', sportName: 'Running'),
+      ];
+      await start();
+      final fetches = repo.fetchCalls.length;
+
+      controller().setFilter(GameFilter.mine);
+      expect(state().visible(now).map((g) => g.id), ['a']);
+
+      controller().setFilter(GameFilter.full);
+      expect(state().visible(now).map((g) => g.id), ['b']);
+
+      controller().setFilter(GameFilter.all);
+      controller().setQuery('run');
+      expect(state().visible(now).map((g) => g.id), ['c']);
+
+      controller().setFilter(GameFilter.mine);
+      expect(state().visible(now), isEmpty); // both apply together
+      expect(state().games, hasLength(3)); // nothing was thrown away
+      expect(repo.fetchCalls, hasLength(fetches));
+    });
+
+    test('a join shows in My games at once', () async {
+      repo.games = [game('a', players: 1, maxPlayers: 4)];
+      await start();
+      controller().setFilter(GameFilter.mine);
+      expect(state().visible(now), isEmpty);
+
+      await controller().join('a');
+      expect(state().visible(now).map((g) => g.id), ['a']);
+    });
+  });
+
   group('creating', () {
     Future<String?> create({String title = 'Sunday smash'}) => controller().create(
       sport: 'badminton',

@@ -8,7 +8,15 @@ import '../data/open_play_repository.dart';
 const _keep = Object();
 
 class OpenPlayState {
-  const OpenPlayState({this.games = const [], this.loading = true, this.error, this.message, this.sport});
+  const OpenPlayState({
+    this.games = const [],
+    this.loading = true,
+    this.error,
+    this.message,
+    this.sport,
+    this.filter = GameFilter.all,
+    this.query = '',
+  });
 
   /// Upcoming games, soonest first.
   final List<OpenPlay> games;
@@ -23,6 +31,18 @@ class OpenPlayState {
   /// Slug of the sport filter, or null for every sport.
   final String? sport;
 
+  /// The chip and the search text. They narrow [games] on the phone; see [visible].
+  final GameFilter filter;
+  final String query;
+
+  // shortcut: narrows only the 50 games the server returns, so a far-off game of mine can be missing from
+  // My games; move the chip into open_plays_upcoming when the list is paged.
+  /// What the list shows: [games] that pass the chip and the search.
+  List<OpenPlay> visible(DateTime now) => [
+    for (final g in games)
+      if (filter.matches(g, now) && g.matchesSearch(query)) g,
+  ];
+
   /// For `error`, `message` and `sport`, leaving the argument out keeps the current
   /// value and passing null clears it.
   OpenPlayState copyWith({
@@ -31,12 +51,16 @@ class OpenPlayState {
     Object? error = _keep,
     Object? message = _keep,
     Object? sport = _keep,
+    GameFilter? filter,
+    String? query,
   }) => OpenPlayState(
     games: games ?? this.games,
     loading: loading ?? this.loading,
     error: identical(error, _keep) ? this.error : error as String?,
     message: identical(message, _keep) ? this.message : message as String?,
     sport: identical(sport, _keep) ? this.sport : sport as String?,
+    filter: filter ?? this.filter,
+    query: query ?? this.query,
   );
 }
 
@@ -105,6 +129,10 @@ class OpenPlayController extends Notifier<OpenPlayState> {
     if (ref.mounted) await _fetch();
     return null;
   }
+
+  void setFilter(GameFilter filter) => state = state.copyWith(filter: filter);
+
+  void setQuery(String query) => state = state.copyWith(query: query);
 
   /// Joins a game. Nothing is sent for a game I am already in, a full one, one that is
   /// not listed, or one whose join is still on its way.
