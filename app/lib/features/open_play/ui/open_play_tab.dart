@@ -1,0 +1,189 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../profile/state/profile_providers.dart';
+import '../data/open_play.dart';
+import '../state/open_play_controller.dart';
+
+/// Games anyone can join, soonest first.
+class OpenPlayTab extends ConsumerWidget {
+  const OpenPlayTab({super.key});
+
+  Future<void> _openFilter(BuildContext context, WidgetRef ref) {
+    final controller = ref.read(openPlayControllerProvider.notifier);
+    final current = ref.read(openPlayControllerProvider).sport;
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Consumer(
+          builder: (context, ref, _) {
+            final sports = ref.watch(sportsProvider).value ?? const [];
+            void pick(String? slug) {
+              Navigator.of(context).pop();
+              controller.setSport(slug);
+            }
+
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ChoiceChip(label: const Text('All sports'), selected: current == null, onSelected: (_) => pick(null)),
+                  for (final sport in sports)
+                    ChoiceChip(
+                      label: Text(sport.name),
+                      selected: current == sport.slug,
+                      onSelected: (_) => pick(sport.slug),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final s = ref.watch(openPlayControllerProvider);
+    final controller = ref.read(openPlayControllerProvider.notifier);
+
+    ref.listen(openPlayControllerProvider.select((s) => s.message), (_, text) {
+      if (text == null) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+    });
+
+    final Widget body;
+    if (s.games.isEmpty && s.loading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (s.games.isEmpty && s.error != null) {
+      body = Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(s.error!),
+            const SizedBox(height: 12),
+            FilledButton(
+              key: const Key('open-play-retry'),
+              onPressed: controller.reload,
+              child: const Text('Try again'),
+            ),
+          ],
+        ),
+      );
+    } else {
+      // Always a list, so pulling down refreshes even when it is empty.
+      body = RefreshIndicator(
+        onRefresh: controller.reload,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+          children: [
+            if (s.games.isEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 120),
+                child: Center(child: Text('No games coming up.', style: theme.textTheme.titleMedium)),
+              ),
+            for (final game in s.games) _GameCard(game: game, onJoin: () => controller.join(game.id)),
+          ],
+        ),
+      );
+    }
+
+    return SafeArea(
+      bottom: false,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
+            child: Row(
+              children: [
+                Text('Open Play', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+                const Spacer(),
+                IconButton(
+                  key: const Key('open-play-filter'),
+                  tooltip: 'Filter',
+                  onPressed: () => _openFilter(context, ref),
+                  icon: Badge(isLabelVisible: s.sport != null, child: const Icon(Icons.tune)),
+                ),
+              ],
+            ),
+          ),
+          Expanded(child: body),
+        ],
+      ),
+    );
+  }
+}
+
+class _GameCard extends StatelessWidget {
+  const _GameCard({required this.game, required this.onJoin});
+
+  final OpenPlay game;
+  final VoidCallback onJoin;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurface.withValues(alpha: 0.65);
+    final label = game.joined ? 'Joined' : (game.isFull ? 'Full' : 'Join');
+
+    Widget line(IconData icon, String text) => Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 16, color: muted),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(text, style: TextStyle(color: muted)),
+          ),
+        ],
+      ),
+    );
+
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(game.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(width: 8),
+                Chip(label: Text(game.sportName), visualDensity: VisualDensity.compact),
+              ],
+            ),
+            line(Icons.schedule, formatStart(game.startsAt.toLocal())),
+            line(Icons.place_outlined, game.venueName),
+            line(Icons.person_outline, 'Hosted by ${game.hostName}'),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    '${game.players} of ${game.maxPlayers} players',
+                    style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                FilledButton(
+                  key: Key('join-${game.id}'),
+                  onPressed: game.joined || game.isFull ? null : onJoin,
+                  child: Text(label),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

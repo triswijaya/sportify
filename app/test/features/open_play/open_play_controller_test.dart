@@ -1,0 +1,181 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sportify/features/open_play/data/open_play.dart';
+import 'package:sportify/features/open_play/data/open_play_repository.dart';
+import 'package:sportify/features/open_play/state/open_play_controller.dart';
+
+import '../../support/fake_open_play_repository.dart';
+
+void main() {
+  late FakeOpenPlayRepository repo;
+  late ProviderContainer container;
+
+  Future<void> start() async {
+    container = ProviderContainer(overrides: [openPlayRepositoryProvider.overrideWithValue(repo)]);
+    addTearDown(container.dispose);
+    container.listen(openPlayControllerProvider, (_, _) {}); // it auto-disposes; keep it alive
+    await pumpEventQueue();
+  }
+
+  OpenPlayController controller() => container.read(openPlayControllerProvider.notifier);
+  OpenPlayState state() => container.read(openPlayControllerProvider);
+  OpenPlay shown(String id) => state().games.firstWhere((g) => g.id == id);
+
+  setUp(() {
+    repo = FakeOpenPlayRepository(
+      games: [
+        game('a', title: 'Evening doubles', players: 2, maxPlayers: 4),
+        game('b', title: 'Last spot', players: 3, maxPlayers: 4),
+        game('c', title: 'Run club', sportSlug: 'running', sportName: 'Running'),
+      ],
+    );
+  });
+
+  group('loading', () {
+    test('loads the upcoming games when opened', () async {
+      await start();
+      expect(state().games.map((g) => g.id), ['a', 'b', 'c']);
+      expect(state().loading, isFalse);
+      expect(repo.fetchCalls, [null]);
+    });
+
+    test('a failed load says so, and reload recovers', () async {
+      repo.fetchError = StateError('offline');
+      await start();
+      expect(state().error, isNotNull);
+      expect(state().games, isEmpty);
+
+      repo.fetchError = null;
+      await controller().reload();
+      expect(state().error, isNull);
+      expect(state().games, hasLength(3));
+    });
+
+    test('choosing a sport asks for that sport only', () async {
+      await start();
+      await controller().setSport('running');
+
+      expect(repo.fetchCalls.last, 'running');
+      expect(state().sport, 'running');
+      expect(state().games.map((g) => g.id), ['c']);
+
+      await controller().setSport(null);
+      expect(state().games, hasLength(3));
+    });
+  });
+
+  group('joining', () {
+    test('shows me in the game at once, before the server answers', () async {
+      await start();
+      repo.hold = Completer<void>();
+      final done = controller().join('a');
+      await pumpEventQueue();
+
+      expect(shown('a').joined, isTrue);
+      expect(shown('a').players, 3);
+      expect(repo.joinCalls, ['a']);
+
+      repo.hold!.complete();
+      await done;
+      expect(shown('a').joined, isTrue);
+      expect(shown('a').players, 3);
+      expect(state().message, isNull);
+    });
+
+    test('takes the real count from the server afterwards', () async {
+      await start();
+      // Someone else takes a slot while my request is on its way.
+      repo.hold = Completer<void>();
+      final done = controller().join('a');
+      await pumpEventQueue();
+      repo.games = [
+        for (final g in repo.games)
+          if (g.id == 'a') g.copyWith(players: 3) else g,
+      ];
+
+      repo.hold!.complete();
+      await done;
+      await pumpEventQueue();
+      expect(shown('a').players, 4); // them + me + host
+    });
+
+    test('a dropped connection puts the game back and says so', () async {
+      await start();
+      repo.joinError = StateError('offline');
+      await controller().join('a');
+
+      expect(shown('a').joined, isFalse);
+      expect(shown('a').players, 2);
+      expect(state().message, isNotNull);
+    });
+
+    test('a game that filled up meanwhile says so and shows it as full', () async {
+      await start();
+      repo.joinError = const OpenPlayFailure(OpenPlayFailureKind.full, 'This game is full.');
+      // The server's truth: someone took the last spot.
+      repo.games = [
+        for (final g in repo.games)
+          if (g.id == 'b') g.copyWith(players: 4) else g,
+      ];
+      await controller().join('b');
+      await pumpEventQueue();
+
+      expect(state().message, 'This game is full.');
+      expect(shown('b').joined, isFalse);
+      expect(shown('b').players, 4);
+      expect(shown('b').isFull, isTrue);
+    });
+
+    test('a game that already started disappears from the list', () async {
+      await start();
+      repo.joinError = const OpenPlayFailure(OpenPlayFailureKind.started, 'This game has already started.');
+      repo.games = [
+        for (final g in repo.games)
+          if (g.id != 'a') g,
+      ];
+      await controller().join('a');
+      await pumpEventQueue();
+
+      expect(state().message, 'This game has already started.');
+      expect(state().games.map((g) => g.id), ['b', 'c']);
+    });
+
+    test('tapping twice sends one request', () async {
+      await start();
+      repo.hold = Completer<void>();
+      final first = controller().join('a');
+      final second = controller().join('a');
+      await pumpEventQueue();
+      repo.hold!.complete();
+      await Future.wait([first, second]);
+
+      expect(repo.joinCalls, ['a']);
+    });
+
+    test('a game I am in, or that is full, sends nothing', () async {
+      repo.games = [game('in', joined: true, players: 2), game('full', players: 4, maxPlayers: 4)];
+      await start();
+      await controller().join('in');
+      await controller().join('full');
+      await controller().join('missing');
+
+      expect(repo.joinCalls, isEmpty);
+    });
+
+    test('a refresh that was already running does not undo a join', () async {
+      await start();
+      repo.fetchHold = Completer<void>();
+      final refresh = controller().reload(); // answers with the state from before the join
+      await pumpEventQueue();
+
+      await controller().join('a'); // its own refresh also waits on fetchHold; the join itself is done
+      repo.fetchHold!.complete();
+      await refresh;
+      await pumpEventQueue();
+
+      expect(shown('a').joined, isTrue);
+    });
+  });
+}

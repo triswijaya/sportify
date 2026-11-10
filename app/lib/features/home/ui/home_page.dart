@@ -5,6 +5,7 @@ import '../../auth/state/auth_providers.dart';
 import '../../chat/state/chat_controller.dart';
 import '../../chat/state/chat_providers.dart';
 import '../../chat/ui/chat_tab.dart';
+import '../../open_play/ui/open_play_tab.dart';
 import '../../profile/state/profile_providers.dart';
 import '../../swipe/ui/swipe_page.dart';
 
@@ -34,7 +35,7 @@ class _HomePageState extends ConsumerState<HomePage> {
         index: _index,
         children: const [
           SwipePage(),
-          _ComingSoon(icon: Icons.event, name: 'Open Play'),
+          OpenPlayTab(),
           ChatTab(),
           _ProfileTab(),
         ],
@@ -56,30 +57,6 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
         ],
-      ),
-    );
-  }
-}
-
-// shortcut: placeholder for tabs that are not built yet, replaced as each feature lands
-class _ComingSoon extends StatelessWidget {
-  const _ComingSoon({required this.icon, required this.name});
-
-  final IconData icon;
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 12),
-            Text('$name is coming soon'),
-          ],
-        ),
       ),
     );
   }

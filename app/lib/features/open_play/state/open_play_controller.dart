@@ -1,0 +1,129 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/open_play.dart';
+import '../data/open_play_repository.dart';
+
+const _keep = Object();
+
+class OpenPlayState {
+  const OpenPlayState({this.games = const [], this.loading = true, this.error, this.message, this.sport});
+
+  /// Upcoming games, soonest first.
+  final List<OpenPlay> games;
+  final bool loading;
+
+  /// Set when a load failed.
+  final String? error;
+
+  /// A notice about something that just happened (a join that was refused).
+  final String? message;
+
+  /// Slug of the sport filter, or null for every sport.
+  final String? sport;
+
+  /// For `error`, `message` and `sport`, leaving the argument out keeps the current
+  /// value and passing null clears it.
+  OpenPlayState copyWith({
+    List<OpenPlay>? games,
+    bool? loading,
+    Object? error = _keep,
+    Object? message = _keep,
+    Object? sport = _keep,
+  }) => OpenPlayState(
+    games: games ?? this.games,
+    loading: loading ?? this.loading,
+    error: identical(error, _keep) ? this.error : error as String?,
+    message: identical(message, _keep) ? this.message : message as String?,
+    sport: identical(sport, _keep) ? this.sport : sport as String?,
+  );
+}
+
+/// The Open Play list. Joining shows me in the game at once and asks the server in the
+/// background; the server decides whether there was room, and its answer wins.
+class OpenPlayController extends Notifier<OpenPlayState> {
+  final _inFlight = <String>{};
+  var _generation = 0;
+
+  OpenPlayRepository get _repo => ref.read(openPlayRepositoryProvider);
+
+  @override
+  OpenPlayState build() {
+    Future.microtask(_fetch);
+    return const OpenPlayState();
+  }
+
+  /// Loads the list. A newer load, or a join, makes one that is still running out of
+  /// date, so its answer is dropped.
+  Future<void> _fetch() async {
+    final generation = ++_generation;
+    try {
+      final fetched = await _repo.fetchUpcoming(sport: state.sport);
+      if (!ref.mounted || generation != _generation) return;
+      // A game I am joining right now keeps its local look: the server has not committed it yet.
+      final local = {for (final g in state.games) g.id: g};
+      state = state.copyWith(
+        games: [for (final g in fetched) _inFlight.contains(g.id) ? local[g.id] ?? g : g],
+        loading: false,
+        error: null,
+      );
+    } catch (_) {
+      if (!ref.mounted || generation != _generation) return;
+      state = state.copyWith(loading: false, error: 'Could not load games. Check your connection.');
+    }
+  }
+
+  /// Try again after an error, or look for new games.
+  Future<void> reload() {
+    state = state.copyWith(error: null, loading: state.games.isEmpty);
+    return _fetch();
+  }
+
+  /// Show one sport, or every sport when null.
+  Future<void> setSport(String? slug) {
+    state = state.copyWith(games: const [], sport: slug, error: null, loading: true);
+    return _fetch();
+  }
+
+  /// Joins a game. Nothing is sent for a game I am already in, a full one, one that is
+  /// not listed, or one whose join is still on its way.
+  Future<void> join(String id) async {
+    final before = state.games.where((g) => g.id == id).firstOrNull;
+    if (before == null || before.joined || before.isFull || _inFlight.contains(id)) return;
+
+    _inFlight.add(id);
+    _generation++; // a list that was requested before this join no longer shows the truth
+    _replace(before.copyWith(players: before.players + 1, joined: true));
+    state = state.copyWith(message: null);
+
+    try {
+      await _repo.join(id);
+      if (!ref.mounted) return;
+      _inFlight.remove(id);
+      // My own count is a guess: others may have joined too. Ask for the real one.
+      unawaited(_fetch());
+    } on OpenPlayFailure catch (failure) {
+      if (!ref.mounted) return;
+      _inFlight.remove(id);
+      _replace(before);
+      state = state.copyWith(message: failure.message);
+      // Full, started or gone: the list was out of date, so show what is true now.
+      if (failure.kind != OpenPlayFailureKind.unknown) unawaited(_fetch());
+    } catch (_) {
+      if (!ref.mounted) return;
+      _inFlight.remove(id);
+      _replace(before);
+      state = state.copyWith(message: "Couldn't join. Check your connection.");
+    }
+  }
+
+  void _replace(OpenPlay game) {
+    state = state.copyWith(games: [for (final g in state.games) g.id == game.id ? game : g]);
+  }
+}
+
+/// Auto-disposed, so a different user never sees the previous user's list.
+final openPlayControllerProvider = NotifierProvider.autoDispose<OpenPlayController, OpenPlayState>(
+  OpenPlayController.new,
+);

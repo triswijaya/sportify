@@ -66,6 +66,23 @@ where d.username in ('dev_rani', 'dev_bayu', 'dev_lina', 'dev_rizky')
   and r.id::text not like 'd0000000-%'
 on conflict do nothing;
 
+-- A few games to join. Hosted by the synthetic people, so a real account can join them.
+-- The host takes the first slot (a trigger); 'Tournament practice' is already full.
+insert into public.open_plays (host_id, sport_slug, title, starts_at, venue_name, max_players)
+select p.id, g.sport, g.title, date_trunc('hour', now()) + g.starts_in, g.venue, g.max
+from (values
+  ('dev_rani',  'badminton', 'Evening doubles',     interval '2 days 3 hours',  'GOR Senayan',      4),
+  ('dev_dimas', 'football',  'Five-a-side night', interval '3 days 5 hours',  'Futsal Kemang',    10),
+  ('dev_sari',  'running',   'Easy morning run',     interval '1 day 18 hours',  'GBK track',        6),
+  ('dev_bayu',  'badminton', 'Tournament practice',  interval '1 day 6 hours',   'GOR Kelapa Gading', 2)
+) as g(username, sport, title, starts_in, venue, max)
+join public.profiles p on p.username = g.username;
+
+insert into public.open_play_participants (open_play_id, profile_id)
+select o.id, p.id
+from public.open_plays o, public.profiles p
+where o.title = 'Tournament practice' and p.username = 'dev_lina';
+
 commit;
 
 select count(*) || ' synthetic people, ' ||

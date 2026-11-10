@@ -9,6 +9,7 @@ import 'package:sportify/features/chat/data/chat_store.dart';
 import 'package:sportify/features/chat/state/chat_providers.dart';
 import 'package:sportify/features/auth/ui/auth_page.dart';
 import 'package:sportify/features/home/ui/home_page.dart';
+import 'package:sportify/features/open_play/data/open_play_repository.dart';
 import 'package:sportify/features/onboarding/ui/onboarding_page.dart';
 import 'package:sportify/features/profile/data/models.dart';
 import 'package:sportify/features/profile/data/profile_repository.dart';
@@ -18,6 +19,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'support/candidates.dart';
 import 'support/fake_auth_repository.dart';
 import 'support/fake_chat_repository.dart';
+import 'support/fake_open_play_repository.dart';
 import 'support/fake_profile_repository.dart';
 import 'support/fake_swipe_repository.dart';
 
@@ -41,6 +43,7 @@ Widget _app(
   FakeProfileRepository? profiles,
   FakeSwipeRepository? swipes,
   FakeChatRepository? chats,
+  FakeOpenPlayRepository? openPlays,
 }) => ProviderScope(
   overrides: [
     authRepositoryProvider.overrideWithValue(auth ?? FakeAuthRepository()),
@@ -48,6 +51,7 @@ Widget _app(
     swipeRepositoryProvider.overrideWithValue(swipes ?? FakeSwipeRepository()),
     chatRepositoryProvider.overrideWithValue(chats ?? FakeChatRepository()),
     chatStoreProvider.overrideWithValue(MemoryChatStore()),
+    openPlayRepositoryProvider.overrideWithValue(openPlays ?? FakeOpenPlayRepository()),
     sessionProvider.overrideWith((ref) => sessions),
   ],
   child: const SportifyApp(),
@@ -170,12 +174,13 @@ void main() {
         [candidate('c1', name: 'Ana')],
       ],
     );
-    await tester.pumpWidget(_app(Stream.value(_session), swipes: swipes));
+    final openPlays = FakeOpenPlayRepository(games: [game('g1', title: 'Evening doubles')]);
+    await tester.pumpWidget(_app(Stream.value(_session), swipes: swipes, openPlays: openPlays));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Open Play'));
     await tester.pumpAndSettle();
-    expect(find.text('Open Play is coming soon'), findsOneWidget);
+    expect(find.text('Evening doubles'), findsOneWidget);
 
     await tester.tap(find.text('Swipe'));
     await tester.pumpAndSettle();

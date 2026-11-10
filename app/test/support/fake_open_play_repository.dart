@@ -1,0 +1,72 @@
+import 'dart:async';
+
+import 'package:sportify/features/open_play/data/open_play.dart';
+import 'package:sportify/features/open_play/data/open_play_repository.dart';
+
+/// Stands in for [OpenPlayRepository] so tests never touch the network. Joining
+/// updates `games` the way the server would, so a refresh shows the new truth.
+class FakeOpenPlayRepository implements OpenPlayRepository {
+  FakeOpenPlayRepository({List<OpenPlay>? games}) : games = games ?? [];
+
+  List<OpenPlay> games;
+
+  /// Thrown by the matching call when set.
+  Object? fetchError;
+  Object? joinError;
+
+  /// When set, joins wait for it (to look at the screen while a request is open).
+  Completer<void>? hold;
+
+  /// When set, fetches wait for it (to answer later than a join).
+  Completer<void>? fetchHold;
+
+  final fetchCalls = <String?>[];
+  final joinCalls = <String>[];
+
+  @override
+  Future<List<OpenPlay>> fetchUpcoming({String? sport}) async {
+    fetchCalls.add(sport);
+    // The answer is what the server held when the request was made, as in real life.
+    final snapshot = [
+      for (final g in games)
+        if (sport == null || g.sportSlug == sport) g,
+    ];
+    await fetchHold?.future;
+    if (fetchError != null) throw fetchError!;
+    return snapshot;
+  }
+
+  @override
+  Future<void> join(String id) async {
+    joinCalls.add(id);
+    await hold?.future;
+    if (joinError != null) throw joinError!;
+    games = [
+      for (final g in games)
+        if (g.id == id && !g.joined) g.copyWith(players: g.players + 1, joined: true) else g,
+    ];
+  }
+}
+
+/// A game 2 days from now that nobody but the host has joined.
+OpenPlay game(
+  String id, {
+  String title = 'Evening doubles',
+  String sportSlug = 'badminton',
+  String sportName = 'Badminton',
+  int players = 1,
+  int maxPlayers = 4,
+  bool joined = false,
+  DateTime? startsAt,
+}) => OpenPlay(
+  id: id,
+  hostName: 'Rani',
+  sportSlug: sportSlug,
+  sportName: sportName,
+  title: title,
+  startsAt: startsAt ?? DateTime.utc(2026, 11, 14, 11),
+  venueName: 'GOR Senayan',
+  maxPlayers: maxPlayers,
+  players: players,
+  joined: joined,
+);
