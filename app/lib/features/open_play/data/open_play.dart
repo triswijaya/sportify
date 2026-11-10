@@ -2,6 +2,7 @@
 class OpenPlay {
   const OpenPlay({
     required this.id,
+    required this.hostId,
     required this.hostName,
     required this.sportSlug,
     required this.sportName,
@@ -16,6 +17,7 @@ class OpenPlay {
   /// One row of `open_plays_upcoming`.
   factory OpenPlay.fromJson(Map<String, dynamic> json) => OpenPlay(
     id: json['id'] as String,
+    hostId: json['host_id'] as String,
     hostName: json['host_name'] as String,
     sportSlug: json['sport_slug'] as String,
     sportName: json['sport_name'] as String,
@@ -28,6 +30,7 @@ class OpenPlay {
   );
 
   final String id;
+  final String hostId;
   final String hostName;
   final String sportSlug;
   final String sportName;
@@ -44,6 +47,7 @@ class OpenPlay {
 
   OpenPlay copyWith({int? players, bool? joined}) => OpenPlay(
     id: id,
+    hostId: hostId,
     hostName: hostName,
     sportSlug: sportSlug,
     sportName: sportName,
@@ -63,4 +67,23 @@ const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 
 String formatStart(DateTime local) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${_weekdays[local.weekday - 1]} ${local.day} ${_months[local.month - 1]}, ${two(local.hour)}:${two(local.minute)}';
+}
+
+/// Someone in a game, as listed on its page.
+class Participant {
+  const Participant({required this.id, required this.displayName, required this.username});
+
+  /// One row of `open_play_participants` with its profile embedded.
+  factory Participant.fromJson(Map<String, dynamic> json) {
+    final profile = json['profiles'] as Map<String, dynamic>;
+    return Participant(
+      id: profile['id'] as String,
+      displayName: profile['display_name'] as String,
+      username: profile['username'] as String,
+    );
+  }
+
+  final String id;
+  final String displayName;
+  final String username;
 }

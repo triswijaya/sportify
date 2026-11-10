@@ -64,6 +64,7 @@ void main() {
 
       final g = (await repo.fetchUpcoming()).single;
       expect(g.id, 'g1');
+      expect(g.hostId, 'h1');
       expect(g.hostName, 'Rani');
       expect(g.sportName, 'Badminton');
       expect(g.startsAt, DateTime.utc(2026, 11, 14, 11));
@@ -104,6 +105,66 @@ void main() {
               .having((e) => e.message, 'message', isNot(contains('secret'))),
         ),
       );
+    });
+  });
+
+  group('leave', () {
+    test('calls leave_open_play with the game id', () async {
+      respond = (_) => http.Response('', 204);
+      await repo.leave('g1');
+
+      expect(sent.single.url.path, '/rest/v1/rpc/leave_open_play');
+      expect(jsonDecode(sent.single.body), {'p_open_play_id': 'g1'});
+    });
+
+    for (final (code, kind) in [
+      ('OP002', OpenPlayFailureKind.started),
+      ('OP003', OpenPlayFailureKind.notFound),
+      ('OP004', OpenPlayFailureKind.host),
+    ]) {
+      test('maps $code to $kind', () async {
+        respond = (_) => json({'code': code, 'message': 'internal text', 'details': null, 'hint': null}, status: 400);
+        await expectLater(repo.leave('g1'), throwsA(isA<OpenPlayFailure>().having((e) => e.kind, 'kind', kind)));
+      });
+    }
+
+    test('an unknown error says nothing about the server', () async {
+      respond = (_) =>
+          json({'code': 'XX000', 'message': 'secret internals', 'details': null, 'hint': null}, status: 400);
+      await expectLater(
+        repo.leave('g1'),
+        throwsA(
+          isA<OpenPlayFailure>()
+              .having((e) => e.kind, 'kind', OpenPlayFailureKind.unknown)
+              .having((e) => e.message, 'message', allOf(contains('leave'), isNot(contains('secret')))),
+        ),
+      );
+    });
+  });
+
+  group('fetchParticipants', () {
+    test('asks for one game, earliest joiner (the host) first, with their profiles', () async {
+      respond = (_) => json([
+        {
+          'joined_at': '2026-11-10T01:00:00+00:00',
+          'profiles': {'id': 'h1', 'username': 'dev_rani', 'display_name': 'Rani'},
+        },
+        {
+          'joined_at': '2026-11-10T02:00:00+00:00',
+          'profiles': {'id': 'u2', 'username': 'dev_dimas', 'display_name': 'Dimas'},
+        },
+      ]);
+
+      final people = await repo.fetchParticipants('g1');
+
+      final query = sent.single.url.queryParameters;
+      expect(sent.single.url.path, '/rest/v1/open_play_participants');
+      expect(query['open_play_id'], 'eq.g1');
+      expect(query['order'], startsWith('joined_at.asc'));
+      expect(people.map((p) => (p.id, p.displayName, p.username)), [
+        ('h1', 'Rani', 'dev_rani'),
+        ('u2', 'Dimas', 'dev_dimas'),
+      ]);
     });
   });
 
@@ -170,6 +231,7 @@ void main() {
   test('a game is full when its players reach the maximum', () {
     final g = OpenPlay(
       id: 'g',
+      hostId: 'h1',
       hostName: 'h',
       sportSlug: 's',
       sportName: 'S',

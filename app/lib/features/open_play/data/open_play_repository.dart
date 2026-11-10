@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/supabase.dart';
 import 'open_play.dart';
 
-enum OpenPlayFailureKind { full, started, notFound, invalid, unknown }
+enum OpenPlayFailureKind { full, started, notFound, host, invalid, unknown }
 
 /// A failure the UI can show as is: the message is already for the user.
 class OpenPlayFailure implements Exception {
@@ -24,6 +24,14 @@ OpenPlayFailure openPlayFailureFrom(PostgrestException e) => switch (e.code) {
   'OP002' => const OpenPlayFailure(OpenPlayFailureKind.started, 'This game has already started.'),
   'OP003' => const OpenPlayFailure(OpenPlayFailureKind.notFound, 'This game is no longer available.'),
   _ => const OpenPlayFailure(OpenPlayFailureKind.unknown, "Couldn't join. Check your connection."),
+};
+
+/// Maps the database error codes of `leave_open_play`.
+OpenPlayFailure leaveFailureFrom(PostgrestException e) => switch (e.code) {
+  'OP002' => const OpenPlayFailure(OpenPlayFailureKind.started, 'This game has already started.'),
+  'OP003' => const OpenPlayFailure(OpenPlayFailureKind.notFound, 'This game is no longer available.'),
+  'OP004' => const OpenPlayFailure(OpenPlayFailureKind.host, "You're hosting this game, so you can't leave it."),
+  _ => const OpenPlayFailure(OpenPlayFailureKind.unknown, "Couldn't leave. Check your connection."),
 };
 
 /// Maps the errors of inserting an open play. 42501 is the row policy (the start must be
@@ -65,6 +73,26 @@ class OpenPlayRepository {
       });
     } on PostgrestException catch (e) {
       throw createFailureFrom(e);
+    }
+  }
+
+  /// Everyone in a game, the host first (the host joins when the game is created).
+  Future<List<Participant>> fetchParticipants(String id) async {
+    final rows = await _client
+        .from('open_play_participants')
+        .select('joined_at, profiles(id, username, display_name)')
+        .eq('open_play_id', id)
+        .order('joined_at', ascending: true);
+    return [for (final row in rows) Participant.fromJson(row)];
+  }
+
+  /// Gives up my slot. Leaving a game I am not in succeeds without changes, so repeating
+  /// the call is safe.
+  Future<void> leave(String id) async {
+    try {
+      await _client.rpc('leave_open_play', params: {'p_open_play_id': id});
+    } on PostgrestException catch (e) {
+      throw leaveFailureFrom(e);
     }
   }
 

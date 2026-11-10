@@ -23,8 +23,17 @@ class FakeOpenPlayRepository implements OpenPlayRepository {
   /// Thrown by [create] when set.
   Object? createError;
 
+  /// Thrown by [leave] and [fetchParticipants] when set.
+  Object? leaveError;
+  Object? participantsError;
+
+  /// Who is in each game, by game id, for [fetchParticipants].
+  final participants = <String, List<Participant>>{};
+
   final fetchCalls = <String?>[];
   final joinCalls = <String>[];
+  final leaveCalls = <String>[];
+  final participantsCalls = <String>[];
   final createCalls = <({String sport, String title, DateTime startsAt, String venue, int maxPlayers})>[];
 
   @override
@@ -68,6 +77,25 @@ class FakeOpenPlayRepository implements OpenPlayRepository {
   }
 
   @override
+  Future<List<Participant>> fetchParticipants(String id) async {
+    participantsCalls.add(id);
+    await hold?.future;
+    if (participantsError != null) throw participantsError!;
+    return participants[id] ?? const [];
+  }
+
+  @override
+  Future<void> leave(String id) async {
+    leaveCalls.add(id);
+    await hold?.future;
+    if (leaveError != null) throw leaveError!;
+    games = [
+      for (final g in games)
+        if (g.id == id && g.joined) g.copyWith(players: g.players - 1, joined: false) else g,
+    ];
+  }
+
+  @override
   Future<void> join(String id) async {
     joinCalls.add(id);
     await hold?.future;
@@ -91,6 +119,7 @@ OpenPlay game(
   DateTime? startsAt,
 }) => OpenPlay(
   id: id,
+  hostId: 'host-1',
   hostName: 'Rani',
   sportSlug: sportSlug,
   sportName: sportName,

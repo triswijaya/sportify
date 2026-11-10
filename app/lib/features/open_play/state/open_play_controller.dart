@@ -109,19 +109,51 @@ class OpenPlayController extends Notifier<OpenPlayState> {
   /// Joins a game. Nothing is sent for a game I am already in, a full one, one that is
   /// not listed, or one whose join is still on its way.
   Future<void> join(String id) async {
-    final before = state.games.where((g) => g.id == id).firstOrNull;
-    if (before == null || before.joined || before.isFull || _inFlight.contains(id)) return;
+    final before = _listed(id);
+    if (before == null || before.joined || before.isFull) return;
+    await _change(
+      before,
+      before.copyWith(players: before.players + 1, joined: true),
+      _repo.join,
+      "Couldn't join. Check your connection.",
+    );
+  }
+
+  /// Leaves a game. Nothing is sent for a game I am not in, one that is not listed, or
+  /// one whose join or leave is still on its way. The host is refused by the server.
+  Future<void> leave(String id) async {
+    final before = _listed(id);
+    if (before == null || !before.joined) return;
+    await _change(
+      before,
+      before.copyWith(players: before.players - 1, joined: false),
+      _repo.leave,
+      "Couldn't leave. Check your connection.",
+    );
+  }
+
+  OpenPlay? _listed(String id) => state.games.where((g) => g.id == id).firstOrNull;
+
+  /// Shows [after] at once and asks the server; its answer wins. [before] comes back if it refuses.
+  Future<void> _change(
+    OpenPlay before,
+    OpenPlay after,
+    Future<void> Function(String id) call,
+    String connectionMessage,
+  ) async {
+    final id = before.id;
+    if (_inFlight.contains(id)) return;
 
     _inFlight.add(id);
-    _generation++; // a list that was requested before this join no longer shows the truth
-    _replace(before.copyWith(players: before.players + 1, joined: true));
+    _generation++; // a list that was requested before this change no longer shows the truth
+    _replace(after);
     state = state.copyWith(message: null);
 
     try {
-      await _repo.join(id);
+      await call(id);
       if (!ref.mounted) return;
       _inFlight.remove(id);
-      // My own count is a guess: others may have joined too. Ask for the real one.
+      // My own count is a guess: others may have joined or left too. Ask for the real one.
       unawaited(_fetch());
     } on OpenPlayFailure catch (failure) {
       if (!ref.mounted) return;
@@ -134,7 +166,7 @@ class OpenPlayController extends Notifier<OpenPlayState> {
       if (!ref.mounted) return;
       _inFlight.remove(id);
       _replace(before);
-      state = state.copyWith(message: "Couldn't join. Check your connection.");
+      state = state.copyWith(message: connectionMessage);
     }
   }
 
@@ -146,4 +178,10 @@ class OpenPlayController extends Notifier<OpenPlayState> {
 /// Auto-disposed, so a different user never sees the previous user's list.
 final openPlayControllerProvider = NotifierProvider.autoDispose<OpenPlayController, OpenPlayState>(
   OpenPlayController.new,
+);
+
+/// Who is in a game, for its page. Reloaded by the page whenever the count changes.
+final participantsProvider = FutureProvider.autoDispose.family<List<Participant>, String>(
+  (ref, id) => ref.watch(openPlayRepositoryProvider).fetchParticipants(id),
+  retry: (_, _) => null, // the page has its own "Try again"
 );

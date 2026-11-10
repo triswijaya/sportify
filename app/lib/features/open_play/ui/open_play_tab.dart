@@ -5,6 +5,7 @@ import '../../profile/state/profile_providers.dart';
 import '../data/open_play.dart';
 import '../state/open_play_controller.dart';
 import 'create_open_play_page.dart';
+import 'open_play_detail_page.dart';
 
 /// Games anyone can join, soonest first.
 class OpenPlayTab extends ConsumerWidget {
@@ -101,7 +102,14 @@ class OpenPlayTab extends ConsumerWidget {
                 padding: const EdgeInsets.only(top: 120),
                 child: Center(child: Text('No games coming up.', style: theme.textTheme.titleMedium)),
               ),
-            for (final game in s.games) _GameCard(game: game, onJoin: () => controller.join(game.id)),
+            for (final game in s.games)
+              _GameCard(
+                game: game,
+                onJoin: () => controller.join(game.id),
+                onOpen: () =>
+                    Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => OpenPlayDetailPage(gameId: game.id))),
+              ),
           ],
         ),
       );
@@ -145,10 +153,11 @@ class OpenPlayTab extends ConsumerWidget {
 }
 
 class _GameCard extends StatelessWidget {
-  const _GameCard({required this.game, required this.onJoin});
+  const _GameCard({required this.game, required this.onJoin, required this.onOpen});
 
   final OpenPlay game;
   final VoidCallback onJoin;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -171,40 +180,45 @@ class _GameCard extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.only(top: 8),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(game.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                ),
-                const SizedBox(width: 8),
-                Chip(label: Text(game.sportName), visualDensity: VisualDensity.compact),
-              ],
-            ),
-            line(Icons.schedule, formatStart(game.startsAt.toLocal())),
-            line(Icons.place_outlined, game.venueName),
-            line(Icons.person_outline, 'Hosted by ${game.hostName}'),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '${game.players} of ${game.maxPlayers} players',
-                    style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: Key('open-${game.id}'),
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(game.title, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
                   ),
-                ),
-                FilledButton(
-                  key: Key('join-${game.id}'),
-                  onPressed: game.joined || game.isFull ? null : onJoin,
-                  child: Text(label),
-                ),
-              ],
-            ),
-          ],
+                  const SizedBox(width: 8),
+                  Chip(label: Text(game.sportName), visualDensity: VisualDensity.compact),
+                ],
+              ),
+              line(Icons.schedule, formatStart(game.startsAt.toLocal())),
+              line(Icons.place_outlined, game.venueName),
+              line(Icons.person_outline, 'Hosted by ${game.hostName}'),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${game.players} of ${game.maxPlayers} players',
+                      style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  FilledButton(
+                    key: Key('join-${game.id}'),
+                    onPressed: game.joined || game.isFull ? null : onJoin,
+                    child: Text(label),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

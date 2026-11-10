@@ -179,6 +179,85 @@ void main() {
     });
   });
 
+  group('leaving', () {
+    setUp(() {
+      repo.games = [
+        game('a', title: 'Evening doubles', players: 3, maxPlayers: 4, joined: true),
+        game('b', title: 'Not mine', players: 2, maxPlayers: 4),
+      ];
+    });
+
+    test('shows me out of the game at once, before the server answers', () async {
+      await start();
+      repo.hold = Completer<void>();
+      final done = controller().leave('a');
+      await pumpEventQueue();
+
+      expect(shown('a').joined, isFalse);
+      expect(shown('a').players, 2);
+      expect(repo.leaveCalls, ['a']);
+
+      repo.hold!.complete();
+      await done;
+      expect(shown('a').joined, isFalse);
+      expect(shown('a').players, 2);
+      expect(state().message, isNull);
+    });
+
+    test('a dropped connection puts me back and says so', () async {
+      await start();
+      repo.leaveError = StateError('offline');
+      await controller().leave('a');
+
+      expect(shown('a').joined, isTrue);
+      expect(shown('a').players, 3);
+      expect(state().message, "Couldn't leave. Check your connection.");
+    });
+
+    test('a refusal puts me back with the reason', () async {
+      await start();
+      repo.leaveError = const OpenPlayFailure(
+        OpenPlayFailureKind.host,
+        "You're hosting this game, so you can't leave it.",
+      );
+      await controller().leave('a');
+      await pumpEventQueue();
+
+      expect(state().message, "You're hosting this game, so you can't leave it.");
+      expect(shown('a').joined, isTrue);
+    });
+
+    test('tapping twice sends one request', () async {
+      await start();
+      repo.hold = Completer<void>();
+      final first = controller().leave('a');
+      await controller().leave('a');
+      repo.hold!.complete();
+      await first;
+
+      expect(repo.leaveCalls, ['a']);
+    });
+
+    test('a game I am not in sends nothing', () async {
+      await start();
+      await controller().leave('b');
+      await controller().leave('missing');
+
+      expect(repo.leaveCalls, isEmpty);
+    });
+
+    test('joining again after leaving works', () async {
+      await start();
+      await controller().leave('a');
+      await pumpEventQueue();
+      await controller().join('a');
+      await pumpEventQueue();
+
+      expect(shown('a').joined, isTrue);
+      expect(shown('a').players, 3);
+    });
+  });
+
   group('creating', () {
     Future<String?> create({String title = 'Sunday smash'}) => controller().create(
       sport: 'badminton',
