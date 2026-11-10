@@ -9,10 +9,13 @@ import 'package:sportify/features/home/ui/home_page.dart';
 import 'package:sportify/features/onboarding/ui/onboarding_page.dart';
 import 'package:sportify/features/profile/data/models.dart';
 import 'package:sportify/features/profile/data/profile_repository.dart';
+import 'package:sportify/features/swipe/data/swipe_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'support/candidates.dart';
 import 'support/fake_auth_repository.dart';
 import 'support/fake_profile_repository.dart';
+import 'support/fake_swipe_repository.dart';
 
 final _session = Session(
   accessToken: 'token',
@@ -32,11 +35,13 @@ Widget _app(
   Stream<Session?> sessions, {
   FakeAuthRepository? auth,
   FakeProfileRepository? profiles,
+  FakeSwipeRepository? swipes,
 }) =>
     ProviderScope(
       overrides: [
         authRepositoryProvider.overrideWithValue(auth ?? FakeAuthRepository()),
         profileRepositoryProvider.overrideWithValue(profiles ?? FakeProfileRepository(profile: _profile)),
+        swipeRepositoryProvider.overrideWithValue(swipes ?? FakeSwipeRepository()),
         sessionProvider.overrideWith((ref) => sessions),
       ],
       child: const SportifyApp(),
@@ -138,14 +143,47 @@ void main() {
     expect(find.byType(AuthPage), findsOneWidget);
   });
 
-  testWidgets('the sign-out button asks the repository to sign out', (tester) async {
+  testWidgets('the home page opens on the swipe deck', (tester) async {
+    final swipes = FakeSwipeRepository(batches: [
+      [candidate('c1', name: 'Ana')],
+    ]);
+    await tester.pumpWidget(_app(Stream.value(_session), swipes: swipes));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Ana'), findsOneWidget);
+    for (final tab in ['Swipe', 'Open Play', 'Chat', 'Profile']) {
+      expect(find.text(tab), findsOneWidget, reason: tab);
+    }
+  });
+
+  testWidgets('the tabs switch, and the swipe deck is still there when you come back', (tester) async {
+    final swipes = FakeSwipeRepository(batches: [
+      [candidate('c1', name: 'Ana')],
+    ]);
+    await tester.pumpWidget(_app(Stream.value(_session), swipes: swipes));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chat is coming soon'), findsOneWidget);
+
+    await tester.tap(find.text('Swipe'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ana'), findsOneWidget);
+    expect(swipes.fetchCalls, hasLength(1)); // the deck was not loaded a second time
+  });
+
+  testWidgets('the profile tab shows who is signed in and signs out', (tester) async {
     final auth = FakeAuthRepository();
     await tester.pumpWidget(_app(Stream.value(_session), auth: auth));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Sign out'));
-    await tester.pump();
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    expect(find.text('@tris'), findsOneWidget);
 
+    await tester.tap(find.text('Sign out'));
+    await tester.pump();
     expect(auth.calls, ['signOut']);
   });
 }

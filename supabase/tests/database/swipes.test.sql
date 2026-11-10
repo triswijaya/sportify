@@ -5,7 +5,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(29);
+select plan(30);
 
 -- Start from an empty user table. The whole file runs in one transaction that is
 -- rolled back at the end, so nothing is lost; the tests just never depend on
@@ -52,6 +52,14 @@ select is(
     where relnamespace = 'public'::regnamespace and relname = 'swipes' and relrowsecurity),
   1,
   'RLS is enabled on swipes'
+);
+
+-- The app calls swipe() by argument name over the API. The same names are pinned on
+-- the Dart side in app/test/features/swipe/swipe_repository_test.dart.
+select is(
+  (select proargnames from pg_proc where proname = 'swipe' and pronamespace = 'public'::regnamespace),
+  array['p_target_id', 'p_choice'],
+  'swipe declares the argument names the app sends'
 );
 
 -- ---------------------------------------------------------------------------

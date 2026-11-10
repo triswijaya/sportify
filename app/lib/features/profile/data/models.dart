@@ -18,6 +18,24 @@ enum PlayGoal {
 
   final String wire;
   final String label;
+
+  /// Null for a value the app does not know yet (the database may be newer than the app).
+  static PlayGoal? fromWire(String wire) {
+    for (final goal in values) {
+      if (goal.wire == wire) return goal;
+    }
+    return null;
+  }
+}
+
+extension SkillLevelLabel on SkillLevel {
+  /// The names shown to people; the middle two follow the setup screens.
+  String get label => switch (this) {
+        SkillLevel.beginner => 'Beginner',
+        SkillLevel.intermediate => 'Casual',
+        SkillLevel.advanced => 'Competitive',
+        SkillLevel.pro => 'Pro',
+      };
 }
 
 class Sport {
