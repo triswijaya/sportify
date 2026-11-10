@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../auth/state/auth_providers.dart';
 import '../../chat/state/chat_controller.dart';
 import '../../chat/state/chat_providers.dart';
 import '../../chat/ui/chat_tab.dart';
 import '../../open_play/ui/open_play_tab.dart';
-import '../../profile/state/profile_providers.dart';
+import '../../profile/ui/profile_tab.dart';
 import '../../swipe/ui/swipe_page.dart';
 
 /// The app once signed in and onboarded: four tabs under one bottom bar.
@@ -37,7 +36,7 @@ class _HomePageState extends ConsumerState<HomePage> {
           SwipePage(),
           OpenPlayTab(),
           ChatTab(),
-          _ProfileTab(),
+          ProfileTab(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
@@ -57,37 +56,6 @@ class _HomePageState extends ConsumerState<HomePage> {
           ),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
         ],
-      ),
-    );
-  }
-}
-
-// shortcut: only who you are and Sign out until the profile screen is built
-class _ProfileTab extends ConsumerWidget {
-  const _ProfileTab();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final profile = ref.watch(myProfileProvider).value;
-    return SafeArea(
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.person, size: 56, color: Theme.of(context).colorScheme.primary),
-            const SizedBox(height: 12),
-            if (profile != null) ...[
-              Text(profile.displayName, style: Theme.of(context).textTheme.titleLarge),
-              Text('@${profile.username}'),
-              const SizedBox(height: 20),
-            ],
-            OutlinedButton.icon(
-              onPressed: () => ref.read(authControllerProvider.notifier).signOut(),
-              icon: const Icon(Icons.logout),
-              label: const Text('Sign out'),
-            ),
-          ],
-        ),
       ),
     );
   }

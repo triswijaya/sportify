@@ -63,17 +63,29 @@ class SportPick {
 
 /// The signed-in user's profile. It existing means onboarding is finished.
 class Profile {
-  const Profile({required this.id, required this.username, required this.displayName, this.bio});
+  const Profile({
+    required this.id,
+    required this.username,
+    required this.displayName,
+    this.bio,
+    this.goals = const {},
+  });
 
   factory Profile.fromJson(Map<String, dynamic> json) => Profile(
         id: json['id'] as String,
         username: json['username'] as String,
         displayName: json['display_name'] as String,
         bio: json['bio'] as String?,
+        // A goal this app version does not know yet is left out instead of failing the whole profile.
+        goals: {
+          for (final wire in (json['goals'] as List<dynamic>? ?? const []))
+            ?PlayGoal.fromWire(wire as String),
+        },
       );
 
   final String id;
   final String username;
   final String displayName;
   final String? bio;
+  final Set<PlayGoal> goals;
 }

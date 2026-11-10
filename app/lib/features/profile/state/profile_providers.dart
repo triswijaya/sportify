@@ -26,3 +26,29 @@ final sportsProvider = FutureProvider<List<Sport>>(
   (ref) => ref.watch(profileRepositoryProvider).fetchSports(),
   retry: _noRetry,
 );
+
+/// My sports with my level in each. Refreshed by invalidating it.
+final mySportsProvider = FutureProvider<List<SportPick>>(
+  (ref) async {
+    final userId = ref.watch(sessionProvider.select((s) => s.value?.user.id));
+    if (userId == null) return const [];
+    return ref.watch(profileRepositoryProvider).fetchMySports(userId);
+  },
+  retry: _noRetry,
+);
+
+/// Saves my name and bio, then reloads my profile. Returns null on success, otherwise the
+/// text to show on the form.
+Future<String?> saveProfile(WidgetRef ref, {required String displayName, required String? bio}) async {
+  final userId = ref.read(currentUserIdProvider);
+  if (userId == null) return "Couldn't save. Check your connection.";
+  try {
+    await ref.read(profileRepositoryProvider).updateProfile(userId, displayName: displayName, bio: bio);
+  } on ProfileFailure catch (failure) {
+    return failure.message;
+  } catch (_) {
+    return "Couldn't save. Check your connection.";
+  }
+  ref.invalidate(myProfileProvider);
+  return null;
+}

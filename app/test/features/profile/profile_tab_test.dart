@@ -1,0 +1,198 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sportify/core/theme.dart';
+import 'package:sportify/features/auth/data/auth_repository.dart';
+import 'package:sportify/features/auth/state/auth_providers.dart';
+import 'package:sportify/features/profile/data/models.dart';
+import 'package:sportify/features/profile/data/profile_repository.dart';
+import 'package:sportify/features/profile/ui/edit_profile_page.dart';
+import 'package:sportify/features/profile/ui/profile_tab.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../support/fake_auth_repository.dart';
+import '../../support/fake_profile_repository.dart';
+
+final _session = Session(
+  accessToken: 'token',
+  tokenType: 'bearer',
+  user: const User(
+    id: 'user-1',
+    appMetadata: {},
+    userMetadata: {},
+    aud: 'authenticated',
+    createdAt: '2026-11-09T00:00:00Z',
+  ),
+);
+
+void main() {
+  late FakeProfileRepository profiles;
+  late FakeAuthRepository auth;
+
+  Future<void> pumpTab(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(402, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(auth),
+          profileRepositoryProvider.overrideWithValue(profiles),
+          sessionProvider.overrideWith((ref) => Stream.value(_session)),
+        ],
+        child: MaterialApp(
+          theme: buildTheme(),
+          home: const Scaffold(body: ProfileTab()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  setUp(() {
+    auth = FakeAuthRepository();
+    profiles = FakeProfileRepository(
+      profile: const Profile(
+        id: 'user-1',
+        username: 'tris',
+        displayName: 'Tris',
+        bio: 'Plays on Sundays',
+        goals: {PlayGoal.getFitter, PlayGoal.hostGames},
+      ),
+    )..mySports = const [SportPick('badminton', SkillLevel.advanced), SportPick('running', SkillLevel.beginner)];
+  });
+
+  testWidgets('shows who I am, my sports with levels, and my goals', (tester) async {
+    await pumpTab(tester);
+
+    expect(find.text('Tris'), findsOneWidget);
+    expect(find.text('@tris'), findsOneWidget);
+    expect(find.text('Plays on Sundays'), findsOneWidget);
+    expect(find.text('Badminton'), findsOneWidget);
+    expect(find.text('Competitive'), findsOneWidget); // advanced
+    expect(find.text('Running'), findsOneWidget);
+    expect(find.text('Beginner'), findsOneWidget);
+    expect(find.text('Get Fitter'), findsOneWidget);
+    expect(find.text('Host Games'), findsOneWidget);
+  });
+
+  testWidgets('without a bio there is no empty line for it', (tester) async {
+    profiles.profile = const Profile(id: 'user-1', username: 'tris', displayName: 'Tris');
+    await pumpTab(tester);
+
+    expect(find.text('Tris'), findsOneWidget);
+    expect(find.byKey(const Key('profile-bio')), findsNothing);
+  });
+
+  testWidgets('sports that cannot be loaded say so and Try again recovers', (tester) async {
+    final failing = _FailingSports(profiles.profile!);
+    profiles = failing;
+    await pumpTab(tester);
+    expect(find.text('Could not load your sports.'), findsOneWidget);
+
+    failing.fail = false;
+    failing.mySports = const [SportPick('badminton', SkillLevel.pro)];
+    await tester.tap(find.byKey(const Key('profile-sports-retry')));
+    await tester.pumpAndSettle();
+    expect(find.text('Pro'), findsOneWidget);
+  });
+
+  testWidgets('Sign out signs out', (tester) async {
+    await pumpTab(tester);
+    await tester.ensureVisible(find.byKey(const Key('profile-signout')));
+    await tester.tap(find.byKey(const Key('profile-signout')));
+    await tester.pump();
+
+    expect(auth.calls, ['signOut']);
+  });
+
+  group('edit', () {
+    Future<void> openEdit(WidgetTester tester) async {
+      await pumpTab(tester);
+      await tester.tap(find.byKey(const Key('profile-edit')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('opens with what I have now', (tester) async {
+      await openEdit(tester);
+
+      expect(find.byType(EditProfilePage), findsOneWidget);
+      String typed(String key) => tester
+          .widget<EditableText>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(EditableText)))
+          .controller
+          .text;
+      expect(typed('edit-name'), 'Tris');
+      expect(typed('edit-bio'), 'Plays on Sundays');
+    });
+
+    testWidgets('saving changes the profile on screen and goes back', (tester) async {
+      await openEdit(tester);
+      await tester.enterText(find.byKey(const Key('edit-name')), '  Tris W  ');
+      await tester.enterText(find.byKey(const Key('edit-bio')), 'Evening player');
+      await tester.tap(find.byKey(const Key('edit-save')));
+      await tester.pumpAndSettle();
+
+      expect(profiles.updateCalls.single, (displayName: 'Tris W', bio: 'Evening player'));
+      expect(find.byType(EditProfilePage), findsNothing);
+      expect(find.text('Tris W'), findsOneWidget);
+      expect(find.text('Evening player'), findsOneWidget);
+    });
+
+    testWidgets('a blank bio is saved as no bio', (tester) async {
+      await openEdit(tester);
+      await tester.enterText(find.byKey(const Key('edit-bio')), '   ');
+      await tester.tap(find.byKey(const Key('edit-save')));
+      await tester.pumpAndSettle();
+
+      expect(profiles.updateCalls.single.bio, isNull);
+      expect(find.byKey(const Key('profile-bio')), findsNothing);
+    });
+
+    testWidgets('a blank name is refused before anything is sent', (tester) async {
+      await openEdit(tester);
+      await tester.enterText(find.byKey(const Key('edit-name')), '   ');
+      await tester.tap(find.byKey(const Key('edit-save')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Enter a name.'), findsOneWidget);
+      expect(profiles.updateCalls, isEmpty);
+    });
+
+    testWidgets('a refusal stays on the form with the reason', (tester) async {
+      profiles.updateError = const ProfileFailure(
+        ProfileFailureKind.invalidProfile,
+        'Check your name, username and bio.',
+      );
+      await openEdit(tester);
+      await tester.tap(find.byKey(const Key('edit-save')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(EditProfilePage), findsOneWidget);
+      expect(find.text('Check your name, username and bio.'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.byKey(const Key('edit-save'))).onPressed, isNotNull);
+    });
+
+    testWidgets('a dropped connection says so', (tester) async {
+      profiles.updateError = StateError('offline');
+      await openEdit(tester);
+      await tester.tap(find.byKey(const Key('edit-save')));
+      await tester.pumpAndSettle();
+
+      expect(find.text("Couldn't save. Check your connection."), findsOneWidget);
+    });
+  });
+}
+
+/// A repository whose sports fail to load until [fail] is turned off.
+class _FailingSports extends FakeProfileRepository {
+  _FailingSports(Profile profile) : super(profile: profile);
+
+  bool fail = true;
+
+  @override
+  Future<List<SportPick>> fetchMySports(String userId) async {
+    if (fail) throw StateError('offline');
+    return mySports;
+  }
+}

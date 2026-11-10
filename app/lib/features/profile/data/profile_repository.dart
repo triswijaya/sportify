@@ -40,10 +40,36 @@ class ProfileRepository {
   Future<Profile?> fetchProfile(String userId) async {
     final row = await _client
         .from('profiles')
-        .select('id, username, display_name, bio')
+        .select('id, username, display_name, bio, goals')
         .eq('id', userId)
         .maybeSingle();
     return row == null ? null : Profile.fromJson(row);
+  }
+
+  /// My sports with my level in each, in the order they were added.
+  Future<List<SportPick>> fetchMySports(String userId) async {
+    final rows = await _client
+        .from('profile_sports')
+        .select('sport_slug, skill_level')
+        .eq('profile_id', userId)
+        .order('created_at', ascending: true);
+    return [
+      for (final row in rows)
+        SportPick(
+          row['sport_slug'] as String,
+          // A level this app version does not know yet shows as the lowest instead of crashing.
+          SkillLevel.values.asNameMap()[row['skill_level'] as String] ?? SkillLevel.beginner,
+        ),
+    ];
+  }
+
+  /// Changes my name and bio. A blank bio is stored as null.
+  Future<void> updateProfile(String userId, {required String displayName, required String? bio}) async {
+    try {
+      await _client.from('profiles').update({'display_name': displayName, 'bio': bio}).eq('id', userId);
+    } on PostgrestException catch (e) {
+      throw profileFailureFrom(e);
+    }
   }
 
   Future<List<Sport>> fetchSports() async {

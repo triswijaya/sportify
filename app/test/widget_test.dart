@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -213,5 +215,36 @@ void main() {
     await tester.tap(find.text('Sign out'));
     await tester.pump();
     expect(auth.calls, ['signOut']);
+  });
+
+  testWidgets('editing my profile updates it without reloading the other tabs', (tester) async {
+    tester.view.physicalSize = const Size(430, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final swipes = FakeSwipeRepository(
+      batches: [
+        [candidate('c1', name: 'Ana')],
+      ],
+    );
+    final profiles = FakeProfileRepository(profile: _profile);
+    await tester.pumpWidget(_app(Stream.value(_session), swipes: swipes, profiles: profiles));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('profile-edit')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('edit-name')), 'Tristan');
+    profiles.fetchHold = Completer<void>(); // the reload after saving takes a while
+    await tester.tap(find.byKey(const Key('edit-save')));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePage), findsOneWidget); // not a splash while it reloads
+
+    profiles.fetchHold!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Tristan'), findsOneWidget);
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(swipes.fetchCalls, hasLength(1)); // the home page was not rebuilt from scratch
   });
 }
