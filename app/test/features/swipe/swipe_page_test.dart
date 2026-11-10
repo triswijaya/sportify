@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sportify/core/theme.dart';
+import 'package:sportify/features/auth/state/auth_providers.dart';
+import 'package:sportify/features/chat/data/chat_repository.dart';
+import 'package:sportify/features/chat/ui/conversation_page.dart';
 import 'package:sportify/features/profile/data/profile_repository.dart';
 import 'package:sportify/features/swipe/data/candidate.dart';
 import 'package:sportify/features/swipe/data/swipe_repository.dart';
 import 'package:sportify/features/swipe/ui/swipe_page.dart';
 
 import '../../support/candidates.dart';
+import '../../support/fake_chat_repository.dart';
 import '../../support/fake_profile_repository.dart';
 import '../../support/fake_swipe_repository.dart';
 
@@ -25,6 +29,8 @@ void main() {
         overrides: [
           swipeRepositoryProvider.overrideWithValue(repo),
           profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
+          chatRepositoryProvider.overrideWithValue(FakeChatRepository()),
+          currentUserIdProvider.overrideWithValue('me'),
         ],
         child: MaterialApp(theme: buildTheme(), home: const Scaffold(body: SwipePage())),
       ),
@@ -213,12 +219,27 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text("It's a match!"), findsOneWidget);
-      expect(find.textContaining('Ana'), findsOneWidget);
+      expect(find.text('You and Ana liked each other.'), findsOneWidget);
+      expect(find.text('Message Ana'), findsOneWidget);
 
       await tester.tap(find.text('Keep Swiping'));
       await tester.pumpAndSettle();
       expect(find.text("It's a match!"), findsNothing);
       expect(find.text('Ben'), findsOneWidget);
+    });
+
+    testWidgets('Message opens the conversation with the person you matched', (tester) async {
+      repo.matches.add('c1');
+      await pumpPage(tester);
+      await tester.tap(find.byKey(const Key('like')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('message-match')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ConversationPage), findsOneWidget);
+      expect(find.descendant(of: find.byType(AppBar), matching: find.text('Ana')), findsOneWidget);
+      expect(find.text("It's a match!"), findsNothing);
     });
 
     testWidgets('does not appear for a like that did not match', (tester) async {

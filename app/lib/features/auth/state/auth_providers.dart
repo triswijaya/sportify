@@ -8,6 +8,12 @@ final sessionProvider = StreamProvider<Session?>(
   (ref) => ref.watch(authRepositoryProvider).sessionChanges(),
 );
 
+/// The id of the signed-in user, or null when signed out. It does not change on a
+/// token refresh.
+final currentUserIdProvider = Provider<String?>(
+  (ref) => ref.watch(sessionProvider.select((s) => s.value?.user.id)),
+);
+
 /// Sign-in, sign-up and sign-out for the auth screens.
 ///
 /// State: loading while a request runs, an error ([AuthFailure]) when it

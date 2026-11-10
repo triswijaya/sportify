@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../chat/ui/conversation_page.dart';
 import '../../profile/state/profile_providers.dart';
 import '../data/candidate.dart';
 import '../state/swipe_controller.dart';
@@ -20,8 +21,14 @@ class _SwipePageState extends ConsumerState<SwipePage> {
   final _topCard = SwipeableCardController();
 
   Future<void> _showMatch(Candidate person) async {
-    await showDialog<void>(context: context, builder: (_) => _MatchDialog(person: person));
-    if (mounted) ref.read(swipeControllerProvider.notifier).dismissMatch();
+    final wantsToMessage = await showDialog<bool>(context: context, builder: (_) => _MatchDialog(person: person));
+    if (!mounted) return;
+    ref.read(swipeControllerProvider.notifier).dismissMatch();
+    if (wantsToMessage == true) {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => ConversationPage(otherId: person.id, name: person.displayName)),
+      );
+    }
   }
 
   Future<void> _openFilter() {
@@ -288,7 +295,6 @@ class _Notice extends StatelessWidget {
   }
 }
 
-// shortcut: no "Message" button yet; it arrives with chat
 class _MatchDialog extends StatelessWidget {
   const _MatchDialog({required this.person});
 
@@ -309,7 +315,12 @@ class _MatchDialog extends StatelessWidget {
             const SizedBox(height: 8),
             Text('You and ${person.displayName} liked each other.', textAlign: TextAlign.center),
             const SizedBox(height: 20),
-            FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Keep Swiping')),
+            FilledButton(
+              key: const Key('message-match'),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: Text('Message ${person.displayName}'),
+            ),
+            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep Swiping')),
           ],
         ),
       ),

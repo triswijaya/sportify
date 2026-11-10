@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sportify/app.dart';
 import 'package:sportify/features/auth/data/auth_repository.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
+import 'package:sportify/features/chat/data/chat_repository.dart';
 import 'package:sportify/features/auth/ui/auth_page.dart';
 import 'package:sportify/features/home/ui/home_page.dart';
 import 'package:sportify/features/onboarding/ui/onboarding_page.dart';
@@ -14,6 +15,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'support/candidates.dart';
 import 'support/fake_auth_repository.dart';
+import 'support/fake_chat_repository.dart';
 import 'support/fake_profile_repository.dart';
 import 'support/fake_swipe_repository.dart';
 
@@ -36,12 +38,14 @@ Widget _app(
   FakeAuthRepository? auth,
   FakeProfileRepository? profiles,
   FakeSwipeRepository? swipes,
+  FakeChatRepository? chats,
 }) =>
     ProviderScope(
       overrides: [
         authRepositoryProvider.overrideWithValue(auth ?? FakeAuthRepository()),
         profileRepositoryProvider.overrideWithValue(profiles ?? FakeProfileRepository(profile: _profile)),
         swipeRepositoryProvider.overrideWithValue(swipes ?? FakeSwipeRepository()),
+        chatRepositoryProvider.overrideWithValue(chats ?? FakeChatRepository()),
         sessionProvider.overrideWith((ref) => sessions),
       ],
       child: const SportifyApp(),
@@ -163,14 +167,27 @@ void main() {
     await tester.pumpWidget(_app(Stream.value(_session), swipes: swipes));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Chat'));
+    await tester.tap(find.text('Open Play'));
     await tester.pumpAndSettle();
-    expect(find.text('Chat is coming soon'), findsOneWidget);
+    expect(find.text('Open Play is coming soon'), findsOneWidget);
 
     await tester.tap(find.text('Swipe'));
     await tester.pumpAndSettle();
     expect(find.text('Ana'), findsOneWidget);
     expect(swipes.fetchCalls, hasLength(1)); // the deck was not loaded a second time
+  });
+
+  testWidgets('the chat tab lists matches, and opening it again looks for new ones', (tester) async {
+    final chats = FakeChatRepository();
+    await tester.pumpWidget(_app(Stream.value(_session), chats: chats));
+    await tester.pumpAndSettle();
+    expect(chats.fetchConversationsCalls, 1);
+
+    await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+    await tester.pumpAndSettle();
+    expect(find.text('No matches yet. Keep swiping!'), findsOneWidget);
+    // The tabs stay alive, so opening Chat asks again: a match made on the Swipe tab shows up.
+    expect(chats.fetchConversationsCalls, 2);
   });
 
   testWidgets('the profile tab shows who is signed in and signs out', (tester) async {

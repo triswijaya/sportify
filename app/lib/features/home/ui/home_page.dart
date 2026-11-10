@@ -2,18 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/state/auth_providers.dart';
+import '../../chat/state/chat_controller.dart';
+import '../../chat/ui/chat_tab.dart';
 import '../../profile/state/profile_providers.dart';
 import '../../swipe/ui/swipe_page.dart';
 
 /// The app once signed in and onboarded: four tabs under one bottom bar.
-class HomePage extends StatefulWidget {
+class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
   @override
-  State<HomePage> createState() => _HomePageState();
+  ConsumerState<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+class _HomePageState extends ConsumerState<HomePage> {
   var _index = 0;
 
   @override
@@ -25,13 +27,17 @@ class _HomePageState extends State<HomePage> {
         children: const [
           SwipePage(),
           _ComingSoon(icon: Icons.event, name: 'Open Play'),
-          _ComingSoon(icon: Icons.chat_bubble_outline, name: 'Chat'),
+          ChatTab(),
           _ProfileTab(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
+        onDestinationSelected: (i) {
+          setState(() => _index = i);
+          // The tabs stay alive, so a match made since the last visit would not show up by itself.
+          if (i == 2) ref.invalidate(conversationsProvider);
+        },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.style_outlined), selectedIcon: Icon(Icons.style), label: 'Swipe'),
           NavigationDestination(icon: Icon(Icons.event_outlined), selectedIcon: Icon(Icons.event), label: 'Open Play'),
