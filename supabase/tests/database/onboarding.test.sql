@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(22);
+select plan(23);
 
 -- Start from an empty user table. The whole file runs in one transaction that is
 -- rolled back at the end, so nothing is lost; the tests just never depend on
@@ -36,6 +36,16 @@ insert into auth.users (id, email) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'a@sportify.test'),
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'b@sportify.test'),
   ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'c@sportify.test');
+
+-- The app calls this function by argument name over the API. The same list is
+-- pinned on the Dart side in app/test/features/profile/profile_repository_test.dart,
+-- so renaming an argument on one side breaks a test on the other.
+select is(
+  (select proargnames from pg_proc
+    where proname = 'complete_onboarding' and pronamespace = 'public'::regnamespace),
+  array['p_username', 'p_display_name', 'p_bio', 'p_sports', 'p_goals'],
+  'complete_onboarding declares the argument names the app sends'
+);
 
 -- ---------------------------------------------------------------------------
 -- A completes onboarding

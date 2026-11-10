@@ -78,9 +78,14 @@ with `42501` (no execute privilege).
   bug.
 
 ## Not in this migration (and why)
-- **Which users a person sees**: finding candidates by sport, level, distance
-  and not-yet-swiped is its own function. It needs the private location data
-  from ADR 0002 and must not leak exact positions.
+- **Distance in the candidate list**: `swipe_candidates` (migration
+  `20261109082846_swipe_candidates.sql`) lists people not yet swiped on, scored
+  on shared sports and level closeness. Distance needs the private location data
+  from ADR 0002 and must not leak exact positions, so it is not scored yet.
+  Cost: each call scores everyone, measured at 12 ms for 1,000 people, 52 ms
+  for 5,000 and 220 ms for 20,000 (local Postgres 17), so it grows in a straight
+  line. That is fine at this project's scale. When it is not, score only people
+  who share a sport with the caller.
 - **Chat for a match**: the conversation will reference the pair
   (`user_low`, `user_high`) when chat is built.
 - **Blocking, undo, daily limits**: added with the features that need them.

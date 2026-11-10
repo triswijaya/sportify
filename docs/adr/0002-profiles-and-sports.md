@@ -5,20 +5,18 @@ Accepted
 
 ## Context
 Every other feature (swipe matching, open play, chat) needs to know who a
-user is, which sports they play, and at what level. The earlier PHP/MySQL
-web version (`sportify-web`) had this data, but its model caused bugs we do
-not want to carry over:
+user is, which sports they play, and at what level. This model is designed to
+avoid five common pitfalls:
 
-- Two conflicting skill scales: `Beginner/Intermediate/Advanced/Pro` in
-  `user_sports_skills` and `Beginner/Casual/Competitive` in
-  `user_onboarding_sports`. A user's level depended on which table was read.
-- Case-sensitive usernames, so `Tris` and `tris` could be two accounts.
-- Sport icons mapped from the display name. Renaming or translating a sport
-  broke its icon.
-- An `onboarding_completed` flag stored apart from the data it described,
-  so the two could disagree.
-- Access rules written in each PHP endpoint instead of enforced by the
-  database, so one missed check exposed or changed other users' data.
+- Two skill scales in two tables, so a user's level depends on which table is
+  read.
+- Case-sensitive usernames, so `Tris` and `tris` can be two accounts.
+- Sport icons mapped from the display name, so renaming or translating a sport
+  breaks its icon.
+- An `onboarding_completed` flag stored apart from the data it describes, so
+  the two can disagree.
+- Access rules written in each application endpoint instead of enforced by the
+  database, so one missed check exposes or changes other users' data.
 
 ## Decision
 
@@ -55,14 +53,15 @@ buggy or modified client still cannot store bad data:
 ### Access: privileges first, then RLS
 1. Supabase grants all privileges on new `public` tables to `anon` and
    `authenticated`. The migration revokes them and grants back only what
-   the app needs, **per column**: clients may write `username`,
-   `display_name`, `bio`, `sport_slug`, `skill_level`. They cannot write
-   `id`, `profile_id`, `created_at` or `updated_at`.
+   the app needs, **per column**: clients may update `username`,
+   `display_name` and `bio`, and write `sport_slug` and `skill_level`. They
+   cannot write `id`, `profile_id`, `created_at` or `updated_at`. Clients
+   cannot insert into `profiles` at all; see "Not in this migration".
 2. `id` and `profile_id` default to `auth.uid()`, so the client never sends
    them and cannot spoof them.
 3. Row Level Security then limits rows: any signed-in user can read profiles
-   and their sports (needed for swipe cards); only the owner can create or
-   change their own. Signed-out users can read nothing.
+   and their sports (needed for swipe cards); only the owner can change their
+   own. Signed-out users can read nothing.
 4. Policies call `(select auth.uid())`, not `auth.uid()`, so Postgres
    evaluates it once per query instead of once per row.
 5. Profiles cannot be deleted by clients. Account deletion goes through the
@@ -81,12 +80,14 @@ The suite was checked to fail when a policy is loosened.
   an age or a distance, never the raw value, so they will live in an
   owner-only table and be exposed through functions that return derived
   values. Added with discovery/matching.
-- **Atomic onboarding**: today the app inserts the profile, then the sports.
-  If the second step fails, the user is onboarded with no sports and the app
-  retries. When the onboarding screens are built, move both steps into one
-  `complete_onboarding` function so they succeed or fail together.
-- **Blocking, private accounts, goals, play style**: added with the features
-  that use them.
+- **Atomic onboarding** (done in `20261109075735_onboarding.sql`): inserting
+  the profile and then its sports in two requests could leave a user onboarded
+  with no sports. Profile creation now goes only through the
+  `complete_onboarding` function, which creates the profile, its sports and
+  its goals together or not at all. The insert privilege on `profiles` was
+  revoked in that migration, so no client can skip it.
+- **Blocking, private accounts, play style**: added with the features that use
+  them.
 
 ## Consequences
 - Changing the sports catalog needs a migration, not an admin panel. That is
@@ -94,4 +95,6 @@ The suite was checked to fail when a policy is loosened.
 - Username rules are strict (lowercase, digits, underscore). Changing them
   later means a migration plus a data check.
 - Every new table must repeat the revoke, grant, and RLS pattern, and get a
-  pgTAP test that fails if a policy is loosened.
+  pgTAP test that fails if a policy is loosened. A table that forgets the
+  pattern altogether is caught by `security_guard.test.sql`, which checks every
+  table and function in `public`.

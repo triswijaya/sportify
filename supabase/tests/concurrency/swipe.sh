@@ -15,6 +15,13 @@
 set -euo pipefail
 
 DB_URL=${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}
+
+# These scripts create and delete thousands of test users. Run them against a local
+# database only; a DB_URL left over in your shell from another project must not be used.
+case "$DB_URL" in
+  *@127.0.0.1:* | *@localhost:* | *@\[::1\]:*) ;;
+  *) echo "Refusing to run: DB_URL points at ${DB_URL##*@}, not a local database." >&2; exit 2 ;;
+esac
 FN=${1:-swipe}
 PAIRS=${PAIRS:-1000}
 CLIENTS=${CLIENTS:-40}

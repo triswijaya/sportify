@@ -47,7 +47,12 @@ class ProfileRepository {
   }
 
   Future<List<Sport>> fetchSports() async {
-    final rows = await _client.from('sports').select('slug, name').eq('is_active', true).order('sort_order');
+    // ascending: true is required; the Dart client sorts descending by default.
+    final rows = await _client
+        .from('sports')
+        .select('slug, name')
+        .eq('is_active', true)
+        .order('sort_order', ascending: true);
     return rows.map(Sport.fromJson).toList();
   }
 

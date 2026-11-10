@@ -2,7 +2,20 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Sportify (dev, local Supabase)",
+      "name": "Sportify (Chrome, iPhone frame)",
+      "type": "dart",
+      "request": "launch",
+      "cwd": "app",
+      "program": "lib/main_framed.dart",
+      "deviceId": "chrome",
+      "args": [
+        "--dart-define-from-file=env/dev.json",
+        "--web-port=8080",
+        "--web-browser-flag=--user-data-dir=${env:HOME}/.sportify-chrome"
+      ]
+    },
+    {
+      "name": "Sportify (device or simulator)",
       "type": "dart",
       "request": "launch",
       "cwd": "app",

@@ -5,12 +5,17 @@ import 'app.dart';
 import 'core/env.dart';
 import 'core/supabase.dart';
 
-Future<void> main() async {
+/// Everything the app needs before `runApp`; shared by every entry point.
+Future<void> bootstrap() async {
   // Plugins (session storage) must be ready before Supabase starts.
   WidgetsFlutterBinding.ensureInitialized();
   Env.ensureValid();
   await initSupabase();
+}
 
-  // ProviderScope tempat semua state Riverpod disimpan.
+Future<void> main() async {
+  await bootstrap();
+
+  // ProviderScope holds all Riverpod state.
   runApp(const ProviderScope(child: SportifyApp()));
 }
