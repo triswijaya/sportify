@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../profile/state/profile_providers.dart';
 import '../data/open_play.dart';
 import '../state/open_play_controller.dart';
+import 'create_open_play_page.dart';
 
 /// Games anyone can join, soonest first.
 class OpenPlayTab extends ConsumerWidget {
@@ -44,6 +45,17 @@ class OpenPlayTab extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _create(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final created = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const CreateOpenPlayPage()));
+    if (created == true) {
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('Game created.'), behavior: SnackBarBehavior.floating));
+    }
   }
 
   @override
@@ -103,8 +115,19 @@ class OpenPlayTab extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
             child: Row(
               children: [
-                Text('Open Play', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-                const Spacer(),
+                Expanded(
+                  child: Text(
+                    'Open Play',
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                FilledButton.tonalIcon(
+                  key: const Key('open-play-create'),
+                  onPressed: () => _create(context),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Create'),
+                ),
                 IconButton(
                   key: const Key('open-play-filter'),
                   tooltip: 'Filter',

@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/supabase.dart';
 import 'open_play.dart';
 
-enum OpenPlayFailureKind { full, started, notFound, unknown }
+enum OpenPlayFailureKind { full, started, notFound, invalid, unknown }
 
 /// A failure the UI can show as is: the message is already for the user.
 class OpenPlayFailure implements Exception {
@@ -26,7 +26,15 @@ OpenPlayFailure openPlayFailureFrom(PostgrestException e) => switch (e.code) {
   _ => const OpenPlayFailure(OpenPlayFailureKind.unknown, "Couldn't join. Check your connection."),
 };
 
-/// The only place that reads open plays and joins them.
+/// Maps the errors of inserting an open play. 42501 is the row policy (the start must be
+/// ahead of the server clock), 23514 a column check (lengths, 2 to 100 players).
+OpenPlayFailure createFailureFrom(PostgrestException e) => switch (e.code) {
+  '42501' => const OpenPlayFailure(OpenPlayFailureKind.invalid, 'The start time must be in the future.'),
+  '23514' => const OpenPlayFailure(OpenPlayFailureKind.invalid, 'Check the title, venue and number of players.'),
+  _ => const OpenPlayFailure(OpenPlayFailureKind.unknown, "Couldn't create the game. Check your connection."),
+};
+
+/// The only place that reads open plays, creates them and joins them.
 class OpenPlayRepository {
   const OpenPlayRepository(this._client);
 
@@ -36,6 +44,28 @@ class OpenPlayRepository {
   Future<List<OpenPlay>> fetchUpcoming({String? sport}) async {
     final rows = await _client.rpc('open_plays_upcoming', params: {'p_sport': sport});
     return [for (final row in rows as List<dynamic>) OpenPlay.fromJson(row as Map<String, dynamic>)];
+  }
+
+  /// Hosts a game. The host is not sent: the database fills it in from the signed-in user
+  /// and puts the host in the first slot.
+  Future<void> create({
+    required String sport,
+    required String title,
+    required DateTime startsAt,
+    required String venue,
+    required int maxPlayers,
+  }) async {
+    try {
+      await _client.from('open_plays').insert({
+        'sport_slug': sport,
+        'title': title,
+        'starts_at': startsAt.toUtc().toIso8601String(),
+        'venue_name': venue,
+        'max_players': maxPlayers,
+      });
+    } on PostgrestException catch (e) {
+      throw createFailureFrom(e);
+    }
   }
 
   /// Takes a slot. Joining a game I am already in succeeds without changes, so repeating

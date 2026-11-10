@@ -20,8 +20,39 @@ class FakeOpenPlayRepository implements OpenPlayRepository {
   /// When set, fetches wait for it (to answer later than a join).
   Completer<void>? fetchHold;
 
+  /// Thrown by [create] when set.
+  Object? createError;
+
   final fetchCalls = <String?>[];
   final joinCalls = <String>[];
+  final createCalls = <({String sport, String title, DateTime startsAt, String venue, int maxPlayers})>[];
+
+  @override
+  Future<void> create({
+    required String sport,
+    required String title,
+    required DateTime startsAt,
+    required String venue,
+    required int maxPlayers,
+  }) async {
+    createCalls.add((sport: sport, title: title, startsAt: startsAt, venue: venue, maxPlayers: maxPlayers));
+    await hold?.future;
+    if (createError != null) throw createError!;
+    // The server adds the host as the first player and counts them as joined.
+    games = [
+      ...games,
+      game(
+        'new-${createCalls.length}',
+        title: title,
+        sportSlug: sport,
+        sportName: sport,
+        players: 1,
+        maxPlayers: maxPlayers,
+        joined: true,
+        startsAt: startsAt,
+      ),
+    ];
+  }
 
   @override
   Future<List<OpenPlay>> fetchUpcoming({String? sport}) async {

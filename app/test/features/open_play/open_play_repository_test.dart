@@ -107,6 +107,66 @@ void main() {
     });
   });
 
+  group('create', () {
+    Future<void> create() => repo.create(
+      sport: 'badminton',
+      title: 'Evening doubles',
+      startsAt: DateTime.utc(2026, 11, 14, 11),
+      venue: 'GOR Senayan',
+      maxPlayers: 4,
+    );
+
+    test('inserts only the columns clients may write, and never a host', () async {
+      respond = (_) => http.Response('', 201);
+      await create();
+
+      expect(sent.single.method, 'POST');
+      expect(sent.single.url.path, '/rest/v1/open_plays');
+      expect(jsonDecode(sent.single.body), {
+        'sport_slug': 'badminton',
+        'title': 'Evening doubles',
+        'starts_at': '2026-11-14T11:00:00.000Z',
+        'venue_name': 'GOR Senayan',
+        'max_players': 4,
+      });
+    });
+
+    test('sends the start as UTC even when given in local time', () async {
+      respond = (_) => http.Response('', 201);
+      await repo.create(
+        sport: 'badminton',
+        title: 't',
+        startsAt: DateTime.utc(2026, 11, 14, 11).toLocal(),
+        venue: 'v',
+        maxPlayers: 2,
+      );
+      expect(jsonDecode(sent.single.body)['starts_at'], '2026-11-14T11:00:00.000Z');
+    });
+
+    for (final (code, text) in [
+      ('42501', 'The start time must be in the future.'),
+      ('23514', 'Check the title, venue and number of players.'),
+    ]) {
+      test('maps $code to a message the person can act on', () async {
+        respond = (_) => json({'code': code, 'message': 'internal text', 'details': null, 'hint': null}, status: 400);
+        await expectLater(create(), throwsA(isA<OpenPlayFailure>().having((e) => e.message, 'message', text)));
+      });
+    }
+
+    test('an unknown error says nothing about the server', () async {
+      respond = (_) =>
+          json({'code': 'XX000', 'message': 'secret internals', 'details': null, 'hint': null}, status: 400);
+      await expectLater(
+        create(),
+        throwsA(
+          isA<OpenPlayFailure>()
+              .having((e) => e.kind, 'kind', OpenPlayFailureKind.unknown)
+              .having((e) => e.message, 'message', allOf(contains('create'), isNot(contains('secret')))),
+        ),
+      );
+    });
+  });
+
   test('a game is full when its players reach the maximum', () {
     final g = OpenPlay(
       id: 'g',

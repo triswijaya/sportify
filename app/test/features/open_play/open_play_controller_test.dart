@@ -178,4 +178,40 @@ void main() {
       expect(shown('a').joined, isTrue);
     });
   });
+
+  group('creating', () {
+    Future<String?> create({String title = 'Sunday smash'}) => controller().create(
+      sport: 'badminton',
+      title: title,
+      startsAt: DateTime.utc(2026, 11, 15, 9),
+      venue: 'GOR Senayan',
+      maxPlayers: 6,
+    );
+
+    test('sends the details, then shows the new game in the list', () async {
+      await start();
+      final error = await create();
+      await pumpEventQueue();
+
+      expect(error, isNull);
+      expect(repo.createCalls.single.title, 'Sunday smash');
+      expect(state().games.map((g) => g.title), contains('Sunday smash'));
+      expect(state().games.firstWhere((g) => g.title == 'Sunday smash').joined, isTrue);
+    });
+
+    test('a refusal comes back as text for the form and the list stays as it was', () async {
+      await start();
+      repo.createError = const OpenPlayFailure(OpenPlayFailureKind.invalid, 'The start time must be in the future.');
+
+      expect(await create(), 'The start time must be in the future.');
+      expect(state().games, hasLength(3));
+    });
+
+    test('a dropped connection says so', () async {
+      await start();
+      repo.createError = StateError('offline');
+
+      expect(await create(), "Couldn't create the game. Check your connection.");
+    });
+  });
 }

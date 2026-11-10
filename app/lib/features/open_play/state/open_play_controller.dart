@@ -86,6 +86,26 @@ class OpenPlayController extends Notifier<OpenPlayState> {
     return _fetch();
   }
 
+  /// Hosts a game and refreshes the list. Returns null on success, otherwise the text to
+  /// show on the form. The caller stops a second press while this runs.
+  Future<String?> create({
+    required String sport,
+    required String title,
+    required DateTime startsAt,
+    required String venue,
+    required int maxPlayers,
+  }) async {
+    try {
+      await _repo.create(sport: sport, title: title, startsAt: startsAt, venue: venue, maxPlayers: maxPlayers);
+    } on OpenPlayFailure catch (failure) {
+      return failure.message;
+    } catch (_) {
+      return "Couldn't create the game. Check your connection.";
+    }
+    if (ref.mounted) await _fetch();
+    return null;
+  }
+
   /// Joins a game. Nothing is sent for a game I am already in, a full one, one that is
   /// not listed, or one whose join is still on its way.
   Future<void> join(String id) async {
