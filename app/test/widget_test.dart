@@ -10,6 +10,7 @@ import 'package:sportify/features/chat/data/chat_repository.dart';
 import 'package:sportify/features/chat/data/chat_store.dart';
 import 'package:sportify/features/chat/state/chat_providers.dart';
 import 'package:sportify/features/auth/ui/auth_page.dart';
+import 'package:sportify/features/home/state/home_tab.dart';
 import 'package:sportify/features/home/ui/home_page.dart';
 import 'package:sportify/features/open_play/data/game_chat_repository.dart';
 import 'package:sportify/features/open_play/data/open_play_repository.dart';
@@ -21,6 +22,7 @@ import 'package:sportify/features/onboarding/ui/onboarding_page.dart';
 import 'package:sportify/features/profile/data/models.dart';
 import 'package:sportify/features/profile/data/profile_repository.dart';
 import 'package:sportify/features/swipe/data/swipe_repository.dart';
+import 'package:sportify/features/chat/data/chat_models.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'support/candidates.dart';
@@ -167,7 +169,7 @@ void main() {
     expect(find.byType(AuthPage), findsOneWidget);
   });
 
-  testWidgets('the home page opens on the swipe deck', (tester) async {
+  testWidgets('the home page opens on the dashboard, with five places to go', (tester) async {
     final swipes = FakeSwipeRepository(
       batches: [
         [candidate('c1', name: 'Ana')],
@@ -176,10 +178,14 @@ void main() {
     await tester.pumpWidget(_app(Stream.value(_session), swipes: swipes));
     await tester.pumpAndSettle();
 
-    expect(find.text('Ana'), findsOneWidget);
-    for (final tab in ['Swipe', 'Open Play', 'Chat', 'Profile']) {
+    expect(find.text('Hi, Tris 👋'), findsOneWidget);
+    for (final tab in ['Home', 'Swipe', 'Open Play', 'Chat', 'Profile']) {
       expect(find.text(tab), findsOneWidget, reason: tab);
     }
+
+    await tester.tap(find.text('Swipe'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ana'), findsOneWidget);
   });
 
   testWidgets('the tabs switch, and the swipe deck is still there when you come back', (tester) async {
@@ -208,7 +214,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(chats.fetchConversationsCalls, 1);
 
-    await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+    await tester.tap(find.text('Chat'));
     await tester.pumpAndSettle();
     expect(find.text('No matches yet. Keep swiping!'), findsOneWidget);
     // The tabs stay alive, so opening Chat asks again: a match made on the Swipe tab shows up.
@@ -294,5 +300,72 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(ConversationPage), findsOneWidget);
+  });
+
+  // Phones from a small old one to a big new one, the same on its side, tablets, and a desktop window; and
+  // text at the sizes people choose in their accessibility settings. Nothing may overflow or throw, on any
+  // tab, and the navigation moves to the side when there is room.
+  group('every screen fits every size', () {
+    const widths = [320.0, 360.0, 390.0, 430.0, 600.0, 768.0, 844.0, 1024.0, 1440.0];
+    const textScales = [1.0, 1.5, 2.0];
+
+    for (final width in widths) {
+      for (final scale in textScales) {
+        testWidgets('${width.toInt()} wide, text ${scale}x', (tester) async {
+          tester.view.physicalSize = Size(width, width >= 600 ? 900 : 780);
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(() {
+            tester.view.reset();
+            tester.platformDispatcher.clearTextScaleFactorTestValue();
+          });
+
+          final soon = DateTime.now().toUtc().add(const Duration(days: 1));
+          final openPlays = FakeOpenPlayRepository(
+            games: [
+              game('mine', title: 'Evening doubles with a rather long name', joined: true, startsAt: soon),
+              for (var i = 0; i < 6; i++)
+                game(
+                  'g$i',
+                  title: 'Sunday smash number $i',
+                  startsAt: soon.add(Duration(hours: i + 3)),
+                  players: 1 + i % 3,
+                ),
+            ],
+          );
+          final chats = FakeChatRepository(
+            conversations: [
+              for (var i = 0; i < 6; i++)
+                Conversation(
+                  otherId: 'u$i',
+                  username: 'user$i',
+                  displayName: 'Someone Called Number $i',
+                  matchedAt: DateTime.utc(2026, 11, 10),
+                  lastBody: 'See you on the court tomorrow evening, bring water',
+                  lastAt: DateTime.utc(2026, 11, 10, 9),
+                  lastSenderId: 'u$i',
+                ),
+            ],
+          );
+          final swipes = FakeSwipeRepository(
+            batches: [
+              [candidate('c1', name: 'Ana With A Long Name')],
+            ],
+          );
+          await tester.pumpWidget(_app(Stream.value(_session), openPlays: openPlays, chats: chats, swipes: swipes));
+          await tester.pumpAndSettle();
+
+          final container = ProviderScope.containerOf(tester.element(find.byType(HomePage)));
+          expect(find.byType(NavigationBar), width < 600 ? findsOneWidget : findsNothing);
+          expect(find.byType(NavigationRail), width < 600 ? findsNothing : findsOneWidget);
+
+          for (final tab in AppTab.values) {
+            container.read(homeTabProvider.notifier).select(tab);
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull, reason: '${tab.name} at ${width}x$scale');
+          }
+        });
+      }
+    }
   });
 }

@@ -182,10 +182,14 @@ class _Body extends StatelessWidget {
           meta(Icons.calendar_today_outlined, formatStart(game.startsAt.toLocal())),
           meta(Icons.person_outline, game.hostName),
           const SizedBox(height: 12),
-          Row(
+          // A Wrap, not a Row: with large text the button drops to its own line instead of overflowing.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
             children: [
               _PlayersPill(players: game.players, max: game.maxPlayers),
-              const Spacer(),
               _Action(game: game, isMine: isMine, onJoin: onJoin),
             ],
           ),

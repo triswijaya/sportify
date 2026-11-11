@@ -140,12 +140,21 @@ class OpenPlayTab extends ConsumerWidget {
                     style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
                   ),
                 ),
-                FilledButton.tonalIcon(
-                  key: const Key('open-play-create'),
-                  onPressed: () => _create(context),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Create'),
-                ),
+                // On a narrow screen or with large text the label would squeeze the title: keep just the icon.
+                if (MediaQuery.sizeOf(context).width < 400 || MediaQuery.textScalerOf(context).scale(16) > 20)
+                  IconButton.filledTonal(
+                    key: const Key('open-play-create'),
+                    tooltip: 'Create a game',
+                    onPressed: () => _create(context),
+                    icon: const Icon(Icons.add),
+                  )
+                else
+                  FilledButton.tonalIcon(
+                    key: const Key('open-play-create'),
+                    onPressed: () => _create(context),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Create'),
+                  ),
                 IconButton(
                   key: const Key('open-play-filter'),
                   tooltip: 'Filter',

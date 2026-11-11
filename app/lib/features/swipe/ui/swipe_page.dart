@@ -100,14 +100,18 @@ class _SwipePageState extends ConsumerState<SwipePage> {
             padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
             child: Row(
               children: [
-                Text(
-                  'Sportify',
-                  style: theme.textTheme.titleLarge?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.w800,
+                // Expanded and ellipsis: with large text the title gives way to the filter button.
+                Expanded(
+                  child: Text(
+                    'Sportify',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleLarge?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                 ),
-                const Spacer(),
                 IconButton(
                   key: const Key('filter'),
                   tooltip: 'Filter',
