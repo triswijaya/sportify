@@ -3,14 +3,17 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/state/auth_providers.dart';
+import '../../chat/data/chat_outbox.dart';
+import '../../chat/data/chat_store.dart';
 import '../../chat/state/chat_controller.dart' show clientIdGeneratorProvider;
-import '../../push/data/push_notifier.dart';
+import '../../chat/state/chat_providers.dart';
 import '../data/game_chat_repository.dart';
 import '../data/game_message.dart';
+import 'game_chat_providers.dart';
 
-/// `sending` is on its way; `failed` did not reach the server, and [GameChatMessage.retryable]
-/// says whether sending it again could work.
-enum GameSendStatus { sent, sending, failed }
+/// `sending` is on its way; `queued` could not reach the server and waits for the connection (it is
+/// kept on the device and sent by itself); `failed` was refused by the server and will not be sent.
+enum GameSendStatus { sent, sending, queued, failed }
 
 /// A message as shown: stored on the server (`sent`) or still local.
 class GameChatMessage {
@@ -24,7 +27,6 @@ class GameChatMessage {
     this.id,
     this.seq,
     this.failure,
-    this.retryable = true,
   });
 
   final String clientId;
@@ -38,28 +40,19 @@ class GameChatMessage {
   final String? id;
   final int? seq;
 
-  /// Why a failed message did not go, for the person to read.
+  /// Why a failed message was refused, for the person to read.
   final String? failure;
-  final bool retryable;
 
-  GameChatMessage failed(GameChatFailure f) => GameChatMessage(
+  GameChatMessage copyWith({GameSendStatus? status, String? failure}) => GameChatMessage(
     clientId: clientId,
     senderId: senderId,
     body: body,
     createdAt: createdAt,
     mine: mine,
-    status: GameSendStatus.failed,
-    failure: f.message,
-    retryable: f.retryable,
-  );
-
-  GameChatMessage sending() => GameChatMessage(
-    clientId: clientId,
-    senderId: senderId,
-    body: body,
-    createdAt: createdAt,
-    mine: mine,
-    status: GameSendStatus.sending,
+    id: id,
+    seq: seq,
+    status: status ?? this.status,
+    failure: failure ?? this.failure,
   );
 }
 
@@ -93,10 +86,10 @@ class GameChatState {
 
 const _keep = Object();
 
-/// One game's chat: the history, new messages as they arrive, and sending.
+/// One game's chat: what the server has, new messages as they arrive, and sending through the outbox.
 ///
-/// shortcut: a message that does not reach the server stays on screen with Retry, but is not
-/// kept on the device, so closing the app loses it. The 1:1 chat has an outbox for that.
+/// shortcut: only the outbox is kept on the device, not a copy of the chat, so opening a game's chat
+/// offline shows the messages still waiting to go out but not the ones already sent.
 class GameChatController extends Notifier<GameChatState> {
   GameChatController(this.gameId);
 
@@ -104,23 +97,42 @@ class GameChatController extends Notifier<GameChatState> {
 
   late final String _me = ref.read(currentUserIdProvider) ?? '';
   StreamSubscription<GameMessage>? _live;
+  StreamSubscription<OutboxEvent<GameMessage>>? _outboxEvents;
   var _connectedBefore = false;
   final _asked = <String>{};
 
   GameChatRepository get _repo => ref.read(gameChatRepositoryProvider);
+  ChatStore get _store => ref.read(chatStoreProvider);
+  Outbox<GameMessage> get _outbox => ref.read(gameChatOutboxProvider);
 
   @override
   GameChatState build() {
     // Listen before loading, so a message that arrives during the load is not missed.
     _live = _repo.incoming(gameId, onSubscribed: _onSubscribed).listen(_onLive);
-    ref.onDispose(() => _live?.cancel());
-    Future.microtask(_fetch);
+    _outboxEvents = _outbox.events.listen(_onOutbox);
+    ref.onDispose(() {
+      _live?.cancel();
+      _outboxEvents?.cancel();
+    });
+    Future.microtask(_load);
     return const GameChatState();
   }
 
   Future<void> reload() {
     state = state.copyWith(loading: state.messages.isEmpty, error: null);
     return _fetch();
+  }
+
+  Future<void> _load() async {
+    // What was written on this device and not confirmed shows first, also after the app was closed.
+    final waiting = await _store.outbox(_me, otherId: _outbox.keyFor(gameId));
+    if (!ref.mounted) return;
+    var messages = state.messages;
+    for (final e in waiting) {
+      messages = _merge(messages, _fromOutbox(e));
+    }
+    state = state.copyWith(messages: messages, loading: messages.isEmpty);
+    await _fetch();
   }
 
   Future<void> _fetch() async {
@@ -143,9 +155,13 @@ class GameChatController extends Notifier<GameChatState> {
   }
 
   /// The live connection was established. Messages sent while it was down are not replayed, so a
-  /// reconnection fetches what was missed. The first connection needs nothing: history is loaded anyway.
+  /// reconnection fetches what was missed and tries what is waiting to go out. The first connection
+  /// needs neither: history is loaded anyway.
   void _onSubscribed() {
-    if (_connectedBefore) unawaited(_fetch());
+    if (_connectedBefore) {
+      _outbox.kick();
+      unawaited(_fetch());
+    }
     _connectedBefore = true;
   }
 
@@ -155,6 +171,19 @@ class GameChatController extends Notifier<GameChatState> {
       state = state.copyWith(names: {...state.names, m.senderId: m.senderName!});
     } else if (m.senderId != _me) {
       unawaited(_learnName(m.senderId));
+    }
+  }
+
+  void _onOutbox(OutboxEvent<GameMessage> event) {
+    // The outbox serves every game; only react to this chat's messages.
+    if (!state.messages.any((m) => m.mine && m.clientId == event.clientId)) return;
+    switch (event) {
+      case OutboxSent(:final message):
+        state = state.copyWith(messages: _merge(state.messages, _stored(message)));
+      case OutboxDeferred():
+        _update(event.clientId, (m) => m.status == GameSendStatus.sent ? m : m.copyWith(status: GameSendStatus.queued));
+      case OutboxRefused(:final reason):
+        _update(event.clientId, (m) => m.copyWith(status: GameSendStatus.failed, failure: reason));
     }
   }
 
@@ -180,9 +209,19 @@ class GameChatController extends Notifier<GameChatState> {
     status: GameSendStatus.sent,
   );
 
+  GameChatMessage _fromOutbox(OutboxEntry e) => GameChatMessage(
+    clientId: e.clientId,
+    senderId: _me,
+    body: e.body,
+    createdAt: e.createdAt,
+    mine: true,
+    status: e.status == OutboxStatus.failed ? GameSendStatus.failed : GameSendStatus.queued,
+    failure: e.failure,
+  );
+
   /// Adds [incoming], or replaces the copy that is already there: a message is the same message
   /// when sender and client id match, whether it came from the history, the live stream
-  /// (including the echo of my own send) or the answer to a send.
+  /// (including the echo of my own send), the outbox or the answer to a send.
   List<GameChatMessage> _merge(List<GameChatMessage> list, GameChatMessage incoming) {
     final others = [
       for (final m in list)
@@ -195,17 +234,19 @@ class GameChatController extends Notifier<GameChatState> {
     return [...stored, ...local];
   }
 
-  void _replace(String clientId, GameChatMessage Function(GameChatMessage) change) {
+  void _update(String clientId, GameChatMessage Function(GameChatMessage) change) {
     state = state.copyWith(
       messages: [for (final m in state.messages) m.clientId == clientId && m.mine ? change(m) : m],
     );
   }
 
-  /// Shows the message at once and sends it. If that fails it stays, marked as not sent.
+  /// Shows the message at once and hands it to the outbox, which saves it on the device and sends it,
+  /// again and again if need be, until the server has it.
   Future<void> send(String text) async {
     final body = text.trim();
     if (body.isEmpty) return;
     final clientId = ref.read(clientIdGeneratorProvider)();
+    final createdAt = DateTime.now().toUtc();
     state = state.copyWith(
       messages: _merge(
         state.messages,
@@ -213,51 +254,26 @@ class GameChatController extends Notifier<GameChatState> {
           clientId: clientId,
           senderId: _me,
           body: body,
-          createdAt: DateTime.now().toUtc(),
+          createdAt: createdAt,
           mine: true,
           status: GameSendStatus.sending,
         ),
       ),
     );
-    await _deliver(clientId, body);
+    await _outbox.send(gameId, body, clientId, createdAt);
   }
 
-  /// Sends a failed message again with the same client id, so it is stored once even if the
-  /// first try did get through. A message the server refused is not sent again.
-  Future<void> retry(String clientId) async {
+  /// Removes a message the server refused. A message still waiting to be sent stays.
+  Future<void> discard(String clientId) async {
     final message = state.messages.where((m) => m.mine && m.clientId == clientId).firstOrNull;
-    if (message == null || message.status != GameSendStatus.failed || !message.retryable) return;
-    _replace(clientId, (m) => m.sending());
-    await _deliver(clientId, message.body);
-  }
-
-  Future<void> _deliver(String clientId, String body) async {
-    try {
-      final stored = await _repo.send(gameId, body, clientId);
-      if (!ref.mounted) return;
-      state = state.copyWith(messages: _merge(state.messages, _stored(stored)));
-      // The message is safe on the server; now tell the others. Not waited for: it never delays or fails a send.
-      unawaited(ref.read(pushNotifierProvider).notify(PushKind.gameMessage, stored.id));
-    } on GameChatFailure catch (failure) {
-      if (ref.mounted) _replace(clientId, (m) => m.failed(failure));
-    } catch (_) {
-      if (ref.mounted) {
-        _replace(
-          clientId,
-          (m) => m.failed(const GameChatFailure(GameChatFailureKind.unknown, 'Not sent. Check your connection.')),
-        );
-      }
-    }
-  }
-
-  /// Removes a message that did not go.
-  void discard(String clientId) {
+    if (message == null || message.status != GameSendStatus.failed) return;
     state = state.copyWith(
       messages: [
         for (final m in state.messages)
-          if (!(m.mine && m.clientId == clientId && m.status == GameSendStatus.failed)) m,
+          if (m != message) m,
       ],
     );
+    await _store.removeFromOutbox(_me, clientId);
   }
 }
 

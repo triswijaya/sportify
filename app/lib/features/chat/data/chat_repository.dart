@@ -5,18 +5,21 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/supabase.dart';
 import 'chat_models.dart';
+import 'chat_outbox.dart';
 
 enum ChatFailureKind { notMatched, invalidMessage, unknown }
 
 /// A failure the UI can show as is: the message is already for the user.
-class ChatFailure implements Exception {
+class ChatFailure implements SendFailure {
   const ChatFailure(this.kind, this.message);
 
   final ChatFailureKind kind;
+  @override
   final String message;
 
   /// Whether sending the same message again could work. A refusal by the database
   /// rules would be refused again; a dropped connection may not be.
+  @override
   bool get retryable => kind == ChatFailureKind.unknown;
 
   @override

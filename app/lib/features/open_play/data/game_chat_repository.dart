@@ -4,19 +4,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/supabase.dart';
+import '../../chat/data/chat_outbox.dart';
 import 'game_message.dart';
 
 enum GameChatFailureKind { notInGame, invalidMessage, unknown }
 
 /// A failure the UI can show as is: the message is already for the user.
-class GameChatFailure implements Exception {
+class GameChatFailure implements SendFailure {
   const GameChatFailure(this.kind, this.message);
 
   final GameChatFailureKind kind;
+  @override
   final String message;
 
   /// Whether sending the same message again could work. A refusal by the database
   /// rules would be refused again; a dropped connection may not be.
+  @override
   bool get retryable => kind == GameChatFailureKind.unknown;
 
   @override

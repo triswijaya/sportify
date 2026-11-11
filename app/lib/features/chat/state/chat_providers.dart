@@ -36,7 +36,9 @@ final chatOutboxProvider = Provider<ChatOutbox>((ref) {
   // A message the server has stored is announced to the other person. Not waited for: it never
   // delays or fails a send, and the function pushes each message once however often it is asked.
   final announce = outbox.events.listen((event) {
-    if (event is OutboxSent) unawaited(ref.read(pushNotifierProvider).notify(PushKind.directMessage, event.message.id));
+    if (event case OutboxSent(:final message)) {
+      unawaited(ref.read(pushNotifierProvider).notify(PushKind.directMessage, message.id));
+    }
   });
   ref.onDispose(announce.cancel);
 

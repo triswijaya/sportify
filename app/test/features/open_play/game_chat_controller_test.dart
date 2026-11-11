@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
+import 'package:sportify/features/chat/data/chat_store.dart';
 import 'package:sportify/features/chat/state/chat_controller.dart' show clientIdGeneratorProvider;
+import 'package:sportify/features/chat/state/chat_providers.dart';
 import 'package:sportify/features/open_play/data/game_chat_repository.dart';
 import 'package:sportify/features/push/data/push_notifier.dart';
 import 'package:sportify/features/open_play/state/game_chat_controller.dart';
+import 'package:sportify/features/open_play/state/game_chat_providers.dart';
 
 import '../../support/fake_game_chat_repository.dart';
 import '../../support/fake_push.dart';
@@ -14,13 +17,16 @@ import '../../support/fake_push.dart';
 void main() {
   late FakeGameChatRepository repo;
   late FakePushNotifier push;
+  late MemoryChatStore store;
   late ProviderContainer container;
   var ids = 0;
 
+  /// Opens the chat. Calling it again with the same [store] is the app being closed and opened.
   Future<void> start() async {
     container = ProviderContainer(
       overrides: [
         gameChatRepositoryProvider.overrideWithValue(repo),
+        chatStoreProvider.overrideWithValue(store),
         pushNotifierProvider.overrideWithValue(push),
         currentUserIdProvider.overrideWithValue('me'),
         clientIdGeneratorProvider.overrideWithValue(() => 'client-${++ids}'),
@@ -33,11 +39,18 @@ void main() {
 
   GameChatController controller() => container.read(gameChatControllerProvider('g1').notifier);
   GameChatState state() => container.read(gameChatControllerProvider('g1'));
+  /// Sends, and lets the outbox's answer reach the screen's state.
+  Future<void> send(String text) async {
+    await controller().send(text);
+    await pumpEventQueue();
+  }
+
   List<String> bodies() => state().messages.map((m) => m.body).toList();
 
   setUp(() {
     repo = FakeGameChatRepository();
     push = FakePushNotifier();
+    store = MemoryChatStore();
     ids = 0;
   });
 
@@ -93,7 +106,7 @@ void main() {
     test('the echo of my own send does not show twice', () async {
       repo.echoSends = true;
       await start();
-      await controller().send('hello team');
+      await send('hello team');
       await pumpEventQueue();
 
       expect(bodies(), ['hello team']);
@@ -117,7 +130,7 @@ void main() {
   group('notifying the others', () {
     test('a stored message is announced for pushing, by its server id', () async {
       await start();
-      await controller().send('hello team');
+      await send('hello team');
       await pumpEventQueue();
 
       expect(push.calls, hasLength(1));
@@ -125,23 +138,16 @@ void main() {
       expect(push.calls.single.messageId, state().messages.single.id);
     });
 
-    test('a message that did not reach the server is not announced', () async {
+    test('a message waiting for the connection is not announced until the server has it', () async {
       await start();
       repo.sendError = const GameChatFailure(GameChatFailureKind.unknown, 'Not sent. Check your connection.');
-      await controller().send('hello team');
+      await send('hello team');
       await pumpEventQueue();
-
       expect(push.calls, isEmpty);
-    });
 
-    test('a retry that gets through is announced once', () async {
-      await start();
-      repo.sendError = const GameChatFailure(GameChatFailureKind.unknown, 'Not sent. Check your connection.');
-      await controller().send('hello team');
       repo.sendError = null;
-      await controller().retry(state().messages.single.clientId);
+      container.read(gameChatOutboxProvider).kick();
       await pumpEventQueue();
-
       expect(push.calls, hasLength(1));
     });
   });
@@ -159,74 +165,137 @@ void main() {
 
       repo.hold!.complete();
       await done;
+      await pumpEventQueue();
       expect(state().messages.single.status, GameSendStatus.sent);
       expect(state().messages.single.seq, isNotNull);
     });
 
     test('a blank message sends nothing', () async {
       await start();
-      await controller().send('   ');
+      await send('   ');
       expect(repo.sent, isEmpty);
       expect(state().messages, isEmpty);
     });
 
-    test('a dropped connection marks it failed but retryable, and Retry sends the same client id', () async {
+    test('a refusal is final: it says why and can only be discarded, also from the device', () async {
       await start();
-      repo.sendError = const GameChatFailure(GameChatFailureKind.unknown, 'Not sent. Check your connection.');
-      await controller().send('hello team');
+      repo.sendError = const GameChatFailure(GameChatFailureKind.notInGame, "You're not in this game anymore.");
+      await send('hello team');
 
       final failed = state().messages.single;
       expect(failed.status, GameSendStatus.failed);
-      expect(failed.retryable, isTrue);
+      expect(failed.failure, "You're not in this game anymore.");
+
+      container.read(gameChatOutboxProvider).kick(); // a refused message is not sent again
+      await pumpEventQueue();
+      expect(repo.sent, hasLength(1));
+
+      await controller().discard(failed.clientId);
+      expect(state().messages, isEmpty);
+      expect(await store.outbox('me'), isEmpty);
+    });
+  });
+
+  group('without a connection', () {
+    const offline = GameChatFailure(GameChatFailureKind.unknown, 'Not sent. Check your connection.');
+
+    test('the message waits, and goes out by itself when the connection is back', () async {
+      await start();
+      repo.sendError = offline;
+      await send('hello team');
+
+      expect(state().messages.single.status, GameSendStatus.queued);
+      expect(await store.outbox('me', otherId: container.read(gameChatOutboxProvider).keyFor('g1')), hasLength(1));
 
       repo.sendError = null;
-      await controller().retry(failed.clientId);
+      container.read(gameChatOutboxProvider).kick();
+      await pumpEventQueue();
 
-      expect(repo.sent.map((s) => s.clientId).toSet(), hasLength(1));
       expect(state().messages.single.status, GameSendStatus.sent);
+      expect(await store.outbox('me'), isEmpty);
       expect(repo.storedCount, 1);
     });
 
-    test('a retry after the server took the message but the answer was lost stores one message', () async {
+    test('an error that is not a refusal also just waits', () async {
+      await start();
+      repo.sendError = StateError('boom');
+      await send('hello team');
+
+      expect(state().messages.single.status, GameSendStatus.queued);
+    });
+
+    test('several messages go out in the order they were written', () async {
+      await start();
+      repo.sendError = offline;
+      await send('first');
+      await send('second');
+      await send('third');
+
+      repo.sendError = null;
+      container.read(gameChatOutboxProvider).kick();
+      await pumpEventQueue();
+
+      final bodiesSent = repo.sent.map((s) => s.body).toList();
+      expect(bodiesSent.sublist(bodiesSent.length - 3), ['first', 'second', 'third']);
+      expect(bodies(), ['first', 'second', 'third']);
+    });
+
+    test('a message the server took but whose answer was lost is stored once', () async {
       await start();
       repo.dropAnswer = true;
-      repo.sendError = const GameChatFailure(GameChatFailureKind.unknown, 'Not sent. Check your connection.');
-      await controller().send('hello team');
-      expect(state().messages.single.status, GameSendStatus.failed);
+      repo.sendError = offline;
+      await send('hello team');
+      expect(state().messages.single.status, GameSendStatus.queued);
 
       repo.dropAnswer = false;
       repo.sendError = null;
-      await controller().retry(state().messages.single.clientId);
+      container.read(gameChatOutboxProvider).kick();
+      await pumpEventQueue();
 
       expect(repo.storedCount, 1);
       expect(state().messages, hasLength(1));
       expect(state().messages.single.status, GameSendStatus.sent);
     });
 
-    test('a refusal is not retryable and can only be discarded', () async {
+    test('closing the app does not lose it: opened again, it is still waiting and then goes out', () async {
       await start();
-      repo.sendError = const GameChatFailure(GameChatFailureKind.notInGame, "You're not in this game anymore.");
-      await controller().send('hello team');
+      repo.sendError = offline;
+      await send('hello team');
+      container.dispose(); // the app is closed
 
-      final failed = state().messages.single;
-      expect(failed.status, GameSendStatus.failed);
-      expect(failed.retryable, isFalse);
-      expect(failed.failure, "You're not in this game anymore.");
+      repo.sendError = null;
+      await start(); // opened again, on the same device
+      expect(state().messages.single.body, 'hello team');
+      expect(state().messages.single.status, GameSendStatus.queued);
 
-      await controller().retry(failed.clientId); // nothing happens for a refused message
-      expect(repo.sent, hasLength(1));
-
-      controller().discard(failed.clientId);
-      expect(state().messages, isEmpty);
+      container.read(gameChatOutboxProvider).kick();
+      await pumpEventQueue();
+      expect(state().messages.single.status, GameSendStatus.sent);
+      expect(repo.storedCount, 1);
+      expect(await store.outbox('me'), isEmpty);
     });
 
-    test('an unexpected error is treated like a dropped connection', () async {
+    test('what waits belongs to its own game', () async {
       await start();
-      repo.sendError = StateError('boom');
-      await controller().send('hello team');
+      repo.sendError = offline;
+      await send('for g1');
 
-      expect(state().messages.single.status, GameSendStatus.failed);
-      expect(state().messages.single.retryable, isTrue);
+      container.listen(gameChatControllerProvider('g2'), (_, _) {}); // another game's chat, same device
+      await pumpEventQueue();
+      expect(container.read(gameChatControllerProvider('g2')).messages, isEmpty);
+    });
+
+    test('a reconnection tries what is waiting', () async {
+      await start();
+      repo.subscribed('g1'); // the first connection
+      repo.sendError = offline;
+      await send('hello team');
+
+      repo.sendError = null;
+      repo.subscribed('g1'); // it dropped and came back
+      await pumpEventQueue();
+
+      expect(state().messages.single.status, GameSendStatus.sent);
     });
   });
 }

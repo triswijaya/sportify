@@ -52,7 +52,6 @@ class _GameChatPageState extends ConsumerState<GameChatPage> {
           return _Bubble(
             message: message,
             name: state.nameOf(message.senderId),
-            onRetry: () => controller.retry(message.clientId),
             onDiscard: () => controller.discard(message.clientId),
           );
         },
@@ -131,11 +130,10 @@ class _GameChatPageState extends ConsumerState<GameChatPage> {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.name, required this.onRetry, required this.onDiscard});
+  const _Bubble({required this.message, required this.name, required this.onDiscard});
 
   final GameChatMessage message;
   final String name;
-  final VoidCallback onRetry;
   final VoidCallback onDiscard;
 
   @override
@@ -186,7 +184,8 @@ class _Bubble extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 2),
                   child: Icon(Icons.schedule, key: Key('game-sending-${message.clientId}'), size: 13, color: muted),
                 ),
-              if (failed) _FailedNote(message: message, onRetry: onRetry, onDiscard: onDiscard),
+              if (message.status == GameSendStatus.queued) _QueuedNote(clientId: message.clientId),
+              if (failed) _FailedNote(message: message, onDiscard: onDiscard),
             ],
           ),
         ),
@@ -195,30 +194,41 @@ class _Bubble extends StatelessWidget {
   }
 }
 
-/// A message that did not go: why, and what can be done. A refused message would be refused
-/// again, so it can only be removed; one lost to the connection can be sent again.
+/// A message that could not reach the server. It is kept on the device and goes out by itself when the
+/// connection returns, so there is nothing for the person to do.
+class _QueuedNote extends StatelessWidget {
+  const _QueuedNote({required this.clientId});
+
+  final String clientId;
+
+  @override
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.55);
+    return Padding(
+      key: Key('game-queued-$clientId'),
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.schedule, size: 13, color: muted),
+          const SizedBox(width: 4),
+          Text('Waiting for connection', style: TextStyle(color: muted, fontSize: 12)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A message the server refused. Sending it again would be refused again, so the only choice is to remove it.
 class _FailedNote extends StatelessWidget {
-  const _FailedNote({required this.message, required this.onRetry, required this.onDiscard});
+  const _FailedNote({required this.message, required this.onDiscard});
 
   final GameChatMessage message;
-  final VoidCallback onRetry;
   final VoidCallback onDiscard;
 
   @override
   Widget build(BuildContext context) {
     final error = Theme.of(context).colorScheme.error;
-    Widget action(Key key, String label, VoidCallback onTap) => Padding(
-      padding: const EdgeInsets.only(left: 8),
-      child: InkWell(
-        key: key,
-        onTap: onTap,
-        child: Text(
-          label,
-          style: TextStyle(color: error, fontSize: 12, fontWeight: FontWeight.bold),
-        ),
-      ),
-    );
-
     return Padding(
       padding: const EdgeInsets.only(top: 2),
       child: Row(
@@ -229,8 +239,15 @@ class _FailedNote extends StatelessWidget {
           Flexible(
             child: Text(message.failure ?? 'Not sent.', style: TextStyle(color: error, fontSize: 12)),
           ),
-          if (message.retryable) action(Key('game-retry-${message.clientId}'), 'Retry', onRetry),
-          action(Key('game-discard-${message.clientId}'), 'Discard', onDiscard),
+          const SizedBox(width: 8),
+          InkWell(
+            key: Key('game-discard-${message.clientId}'),
+            onTap: onDiscard,
+            child: Text(
+              'Discard',
+              style: TextStyle(color: error, fontSize: 12, fontWeight: FontWeight.bold),
+            ),
+          ),
         ],
       ),
     );

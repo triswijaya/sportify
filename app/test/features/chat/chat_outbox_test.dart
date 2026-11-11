@@ -172,7 +172,7 @@ void main() {
       await wait(300);
 
       expect(events.whereType<OutboxRefused>(), hasLength(1));
-      expect(repo.sent.length, ChatOutbox.maxServerErrors);
+      expect(repo.sent.length, Outbox.maxServerErrors);
       expect((await store.outbox('me')).single.status, OutboxStatus.failed);
     });
   });
@@ -254,7 +254,7 @@ void main() {
     });
 
     test('the retry delay grows with each failure and stops at a minute', () {
-      final delays = [for (var i = 1; i <= 8; i++) ChatOutbox.defaultRetryDelay(i).inSeconds];
+      final delays = [for (var i = 1; i <= 8; i++) Outbox.defaultRetryDelay(i).inSeconds];
       expect(delays, [2, 4, 8, 16, 32, 60, 60, 60]);
     });
   });

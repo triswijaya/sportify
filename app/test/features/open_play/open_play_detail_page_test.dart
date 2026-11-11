@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sportify/core/theme.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/open_play/data/open_play.dart';
+import 'package:sportify/features/chat/data/chat_store.dart';
+import 'package:sportify/features/chat/state/chat_providers.dart';
 import 'package:sportify/features/open_play/data/game_chat_repository.dart';
 import 'package:sportify/features/open_play/data/open_play_repository.dart';
 import 'package:sportify/features/open_play/ui/create_open_play_page.dart';
@@ -29,6 +31,7 @@ void main() {
         overrides: [
           openPlayRepositoryProvider.overrideWithValue(repo),
           gameChatRepositoryProvider.overrideWithValue(FakeGameChatRepository()),
+          chatStoreProvider.overrideWithValue(MemoryChatStore()),
           currentUserIdProvider.overrideWithValue(me),
           sportsProvider.overrideWith((ref) async => const [Sport(slug: 'badminton', name: 'Badminton')]),
         ],

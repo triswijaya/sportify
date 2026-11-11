@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sportify/core/theme.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
+import 'package:sportify/features/chat/data/chat_store.dart';
 import 'package:sportify/features/chat/state/chat_controller.dart' show clientIdGeneratorProvider;
+import 'package:sportify/features/chat/state/chat_providers.dart';
 import 'package:sportify/features/open_play/data/game_chat_repository.dart';
+import 'package:sportify/features/open_play/state/game_chat_providers.dart';
 import 'package:sportify/features/open_play/ui/game_chat_page.dart';
 
 import '../../support/fake_game_chat_repository.dart';
@@ -22,6 +25,7 @@ void main() {
       ProviderScope(
         overrides: [
           gameChatRepositoryProvider.overrideWithValue(repo),
+          chatStoreProvider.overrideWithValue(MemoryChatStore()),
           currentUserIdProvider.overrideWithValue('me'),
           clientIdGeneratorProvider.overrideWithValue(() => 'client-${++ids}'),
         ],
@@ -87,22 +91,23 @@ void main() {
     expect(tester.widget<IconButton>(find.byKey(const Key('game-send'))).onPressed, isNotNull);
   });
 
-  testWidgets('a message that did not go says so, and Retry sends it again', (tester) async {
+  testWidgets('a message that could not be sent says it is waiting, and goes out by itself later', (tester) async {
     repo.sendError = const GameChatFailure(GameChatFailureKind.unknown, 'Not sent. Check your connection.');
     await openChat(tester);
     await type(tester, 'hello team');
     await sendTyped(tester);
 
-    expect(find.text('Not sent. Check your connection.'), findsOneWidget);
-    expect(find.byKey(const Key('game-retry-client-1')), findsOneWidget);
+    expect(find.text('hello team'), findsOneWidget);
+    expect(find.text('Waiting for connection'), findsOneWidget);
+    expect(find.text('Retry'), findsNothing); // nothing for the person to do
 
     repo.sendError = null;
-    await tester.tap(find.byKey(const Key('game-retry-client-1')));
+    final container = ProviderScope.containerOf(tester.element(find.byType(GameChatPage)));
+    container.read(gameChatOutboxProvider).kick();
     await tester.pumpAndSettle();
 
-    expect(find.text('Not sent. Check your connection.'), findsNothing);
+    expect(find.text('Waiting for connection'), findsNothing);
     expect(repo.storedCount, 1);
-    expect(find.text('hello team'), findsOneWidget);
   });
 
   testWidgets('a refused message offers only Discard', (tester) async {
@@ -112,7 +117,7 @@ void main() {
     await sendTyped(tester);
 
     expect(find.text("You're not in this game anymore."), findsOneWidget);
-    expect(find.byKey(const Key('game-retry-client-1')), findsNothing);
+    expect(find.text('Retry'), findsNothing);
 
     await tester.tap(find.byKey(const Key('game-discard-client-1')));
     await tester.pumpAndSettle();

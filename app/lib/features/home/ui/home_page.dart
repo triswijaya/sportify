@@ -7,6 +7,7 @@ import '../../chat/state/chat_controller.dart';
 import '../../chat/state/chat_providers.dart';
 import '../../chat/ui/chat_tab.dart';
 import '../../chat/ui/conversation_page.dart';
+import '../../open_play/state/game_chat_providers.dart';
 import '../../open_play/state/open_play_controller.dart';
 import '../../open_play/ui/game_chat_page.dart';
 import '../../open_play/ui/open_play_tab.dart';
@@ -31,6 +32,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     super.initState();
     // Messages written before the app was closed, or while offline, go out now.
     ref.read(chatOutboxProvider).kick();
+    ref.read(gameChatOutboxProvider).kick();
     // Notifications: allow them and tell the server which device this is. Never throws.
     unawaited(ref.read(pushRegistrarProvider).start());
   }
