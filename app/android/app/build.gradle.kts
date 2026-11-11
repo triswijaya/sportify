@@ -38,6 +38,12 @@ android {
     }
 }
 
+// Push notifications need google-services.json from the Firebase console (see docs/push-setup.md). The
+// file is not in the repository, so without it the build still works and the app runs without notifications.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17

@@ -40,6 +40,8 @@ dependencies:
   drift_flutter: ^0.3.1
   # Calls the Edge Functions over HTTPS (and is the fake HTTP layer in the repository tests).
   http: ^1.6.0
+  firebase_core: ^5.1.0
+  firebase_messaging: ^17.0.1
 
 dev_dependencies:
   flutter_test:

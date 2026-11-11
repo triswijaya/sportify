@@ -2,6 +2,8 @@
     <!-- Release builds talk to Supabase. Flutter only adds this to the debug
          and profile manifests, so without it the store build has no network. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 13 and later ask before showing notifications. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="Sportify"
         android:name="${applicationName}"
