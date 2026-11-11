@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
 import 'core/env.dart';
+import 'core/monitoring.dart';
 import 'core/supabase.dart';
 import 'features/push/data/firebase_push_service.dart';
 import 'features/push/data/push_service.dart';
@@ -15,7 +16,9 @@ Future<void> bootstrap() async {
   await initSupabase();
 }
 
-Future<void> main() async {
+Future<void> main() => runWithMonitoring(dsn: Env.sentryDsn, run: _start);
+
+Future<void> _start() async {
   await bootstrap();
 
   // Notifications work only where Firebase is set up; elsewhere this is a service that does nothing.

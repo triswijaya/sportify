@@ -9,6 +9,10 @@ abstract final class Env {
   static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
   static const supabasePublishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
 
+  /// Optional. Without it nothing is reported anywhere (see docs/monitoring.md).
+  static const sentryDsn = String.fromEnvironment('SENTRY_DSN');
+  static const sentryEnvironment = String.fromEnvironment('SENTRY_ENVIRONMENT', defaultValue: 'development');
+
   /// Fails at startup instead of later with a confusing network error.
   static void ensureValid() =>
       check(url: supabaseUrl, publishableKey: supabasePublishableKey, isRelease: kReleaseMode);
