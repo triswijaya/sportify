@@ -5,6 +5,7 @@ import '../../auth/state/auth_providers.dart';
 import '../data/open_play.dart';
 import '../state/open_play_controller.dart';
 import 'create_open_play_page.dart';
+import 'game_chat_page.dart';
 
 /// One game: when, where, who is in it, and the button to join or leave.
 class OpenPlayDetailPage extends ConsumerWidget {
@@ -194,6 +195,21 @@ class _Body extends ConsumerWidget {
                   style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
+                // Only the people in the game can read or write in its chat.
+                if (game.joined)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.tonalIcon(
+                      key: const Key('detail-chat'),
+                      onPressed: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => GameChatPage(gameId: game.id, title: game.title),
+                        ),
+                      ),
+                      icon: const Icon(Icons.chat_bubble_outline),
+                      label: const Text('Game chat'),
+                    ),
+                  ),
                 people.when(
                   loading: () => const Padding(
                     padding: EdgeInsets.all(24),

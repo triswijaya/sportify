@@ -4,13 +4,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sportify/core/theme.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/open_play/data/open_play.dart';
+import 'package:sportify/features/open_play/data/game_chat_repository.dart';
 import 'package:sportify/features/open_play/data/open_play_repository.dart';
 import 'package:sportify/features/open_play/ui/create_open_play_page.dart';
+import 'package:sportify/features/open_play/ui/game_chat_page.dart';
 import 'package:sportify/features/open_play/ui/open_play_detail_page.dart';
 import 'package:sportify/features/open_play/ui/open_play_tab.dart';
 import 'package:sportify/features/profile/data/models.dart';
 import 'package:sportify/features/profile/state/profile_providers.dart';
 
+import '../../support/fake_game_chat_repository.dart';
 import '../../support/fake_open_play_repository.dart';
 
 void main() {
@@ -25,6 +28,7 @@ void main() {
       ProviderScope(
         overrides: [
           openPlayRepositoryProvider.overrideWithValue(repo),
+          gameChatRepositoryProvider.overrideWithValue(FakeGameChatRepository()),
           currentUserIdProvider.overrideWithValue(me),
           sportsProvider.overrideWith((ref) async => const [Sport(slug: 'badminton', name: 'Badminton')]),
         ],
@@ -241,6 +245,41 @@ void main() {
 
       expect(find.byType(CreateOpenPlayPage), findsOneWidget);
       expect(find.byKey(const Key('create-error')), findsOneWidget);
+    });
+  });
+
+  group('game chat', () {
+    Finder chat() => find.byKey(const Key('detail-chat'));
+
+    testWidgets('a player in the game can open its chat', (tester) async {
+      repo.games = [game('a', title: 'Evening doubles', players: 3, maxPlayers: 4, joined: true)];
+      await openDetail(tester);
+
+      await tester.tap(chat());
+      await tester.pumpAndSettle();
+
+      expect(find.byType(GameChatPage), findsOneWidget);
+      expect(find.text('Say hi to the team'), findsOneWidget);
+    });
+
+    testWidgets('the host can open it too', (tester) async {
+      repo.games = [game('a', title: 'Evening doubles', players: 3, maxPlayers: 4, joined: true)];
+      await openDetail(tester, me: 'host-1');
+      expect(chat(), findsOneWidget);
+    });
+
+    testWidgets('someone who has not joined does not get the chat', (tester) async {
+      await openDetail(tester); // 'a' is not joined in setUp
+      expect(chat(), findsNothing);
+    });
+
+    testWidgets('joining the game makes the chat appear', (tester) async {
+      await openDetail(tester);
+      expect(chat(), findsNothing);
+
+      await tester.tap(action()); // Join game
+      await tester.pumpAndSettle();
+      expect(chat(), findsOneWidget);
     });
   });
 

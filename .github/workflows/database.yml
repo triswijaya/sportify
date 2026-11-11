@@ -67,6 +67,9 @@ jobs:
       - name: Race repeated chat sends
         run: supabase/tests/concurrency/send_message.sh
 
+      - name: Race repeated game chat sends
+        run: supabase/tests/concurrency/send_game_message.sh
+
       # The development seed is run by hand, so nothing else would notice a migration
       # that breaks it. Run twice: it must be safe to repeat. Then check all 12 exist.
       - name: Load the development seed, twice
