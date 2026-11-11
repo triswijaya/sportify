@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/local/app_database.dart';
 import '../../auth/state/auth_providers.dart';
+import '../../push/data/push_notifier.dart';
 import '../data/chat_outbox.dart';
 import '../data/chat_repository.dart';
 import '../data/chat_store.dart';
@@ -31,6 +32,13 @@ final chatOutboxProvider = Provider<ChatOutbox>((ref) {
     ownerId: () => ref.read(currentUserIdProvider),
   );
   ref.onDispose(outbox.dispose);
+
+  // A message the server has stored is announced to the other person. Not waited for: it never
+  // delays or fails a send, and the function pushes each message once however often it is asked.
+  final announce = outbox.events.listen((event) {
+    if (event is OutboxSent) unawaited(ref.read(pushNotifierProvider).notify(PushKind.directMessage, event.message.id));
+  });
+  ref.onDispose(announce.cancel);
 
   // When someone signs out, forget what was kept for them on this device: their saved
   // messages must not be there for the next person who signs in. Messages they had

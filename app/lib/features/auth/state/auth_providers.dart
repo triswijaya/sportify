@@ -14,6 +14,27 @@ final currentUserIdProvider = Provider<String?>(
   (ref) => ref.watch(sessionProvider.select((s) => s.value?.user.id)),
 );
 
+/// Work other features need done while the person is still signed in, because it needs their session
+/// (for example forgetting this device for notifications). Run just before the session ends. A hook
+/// that fails is skipped: it must never keep someone from signing out.
+class SignOutHooks {
+  final _hooks = <Future<void> Function()>[];
+
+  void add(Future<void> Function() hook) => _hooks.add(hook);
+
+  void remove(Future<void> Function() hook) => _hooks.remove(hook);
+
+  Future<void> run() async {
+    for (final hook in [..._hooks]) {
+      try {
+        await hook();
+      } catch (_) {}
+    }
+  }
+}
+
+final signOutHooksProvider = Provider<SignOutHooks>((ref) => SignOutHooks());
+
 /// Sign-in, sign-up and sign-out for the auth screens.
 ///
 /// State: loading while a request runs, an error ([AuthFailure]) when it
@@ -45,6 +66,7 @@ class AuthController extends AsyncNotifier<String?> {
   Future<void> signOut() async {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
+      await ref.read(signOutHooksProvider).run();
       await _repo.signOut();
       return null;
     });

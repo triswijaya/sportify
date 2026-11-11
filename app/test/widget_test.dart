@@ -11,7 +11,12 @@ import 'package:sportify/features/chat/data/chat_store.dart';
 import 'package:sportify/features/chat/state/chat_providers.dart';
 import 'package:sportify/features/auth/ui/auth_page.dart';
 import 'package:sportify/features/home/ui/home_page.dart';
+import 'package:sportify/features/open_play/data/game_chat_repository.dart';
 import 'package:sportify/features/open_play/data/open_play_repository.dart';
+import 'package:sportify/features/open_play/ui/game_chat_page.dart';
+import 'package:sportify/features/chat/ui/conversation_page.dart';
+import 'package:sportify/features/push/data/device_repository.dart';
+import 'package:sportify/features/push/data/push_service.dart';
 import 'package:sportify/features/onboarding/ui/onboarding_page.dart';
 import 'package:sportify/features/profile/data/models.dart';
 import 'package:sportify/features/profile/data/profile_repository.dart';
@@ -21,7 +26,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'support/candidates.dart';
 import 'support/fake_auth_repository.dart';
 import 'support/fake_chat_repository.dart';
+import 'support/fake_game_chat_repository.dart';
 import 'support/fake_open_play_repository.dart';
+import 'support/fake_push.dart';
 import 'support/fake_profile_repository.dart';
 import 'support/fake_swipe_repository.dart';
 
@@ -46,6 +53,8 @@ Widget _app(
   FakeSwipeRepository? swipes,
   FakeChatRepository? chats,
   FakeOpenPlayRepository? openPlays,
+  FakePushService? push,
+  FakeDeviceRepository? devices,
 }) => ProviderScope(
   overrides: [
     authRepositoryProvider.overrideWithValue(auth ?? FakeAuthRepository()),
@@ -54,6 +63,9 @@ Widget _app(
     chatRepositoryProvider.overrideWithValue(chats ?? FakeChatRepository()),
     chatStoreProvider.overrideWithValue(MemoryChatStore()),
     openPlayRepositoryProvider.overrideWithValue(openPlays ?? FakeOpenPlayRepository()),
+    gameChatRepositoryProvider.overrideWithValue(FakeGameChatRepository()),
+    pushServiceProvider.overrideWithValue(push ?? FakePushService()),
+    deviceRepositoryProvider.overrideWithValue(devices ?? FakeDeviceRepository()),
     sessionProvider.overrideWith((ref) => sessions),
   ],
   child: const SportifyApp(),
@@ -205,7 +217,8 @@ void main() {
 
   testWidgets('the profile tab shows who is signed in and signs out', (tester) async {
     final auth = FakeAuthRepository();
-    await tester.pumpWidget(_app(Stream.value(_session), auth: auth));
+    final devices = FakeDeviceRepository();
+    await tester.pumpWidget(_app(Stream.value(_session), auth: auth, devices: devices));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Profile'));
@@ -213,7 +226,8 @@ void main() {
     expect(find.text('@tris'), findsOneWidget);
 
     await tester.tap(find.text('Sign out'));
-    await tester.pump();
+    await tester.pumpAndSettle(); // this device is taken off my account first, then the session ends
+    expect(devices.unregistered, hasLength(1));
     expect(auth.calls, ['signOut']);
   });
 
@@ -246,5 +260,39 @@ void main() {
     expect(find.text('Tristan'), findsOneWidget);
     expect(find.byType(HomePage), findsOneWidget);
     expect(swipes.fetchCalls, hasLength(1)); // the home page was not rebuilt from scratch
+  });
+
+  testWidgets('opening the home page asks to be notified and registers this device', (tester) async {
+    final push = FakePushService();
+    final devices = FakeDeviceRepository();
+    await tester.pumpWidget(_app(Stream.value(_session), push: push, devices: devices));
+    await tester.pumpAndSettle();
+
+    expect(push.permissionRequests, 1);
+    expect(devices.registered.single.token, push.currentToken);
+  });
+
+  testWidgets('tapping a game notification opens that game\'s chat', (tester) async {
+    final push = FakePushService();
+    final openPlays = FakeOpenPlayRepository(games: [game('g1', title: 'Evening doubles', joined: true)]);
+    await tester.pumpWidget(_app(Stream.value(_session), push: push, openPlays: openPlays));
+    await tester.pumpAndSettle();
+
+    push.tap(const GameChatTarget('g1'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(GameChatPage), findsOneWidget);
+    expect(find.text('Evening doubles'), findsWidgets); // the game's name is the title
+  });
+
+  testWidgets('tapping a message notification opens the chat with the sender', (tester) async {
+    final push = FakePushService();
+    await tester.pumpWidget(_app(Stream.value(_session), push: push));
+    await tester.pumpAndSettle();
+
+    push.tap(const DirectChatTarget('u1'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(ConversationPage), findsOneWidget);
   });
 }

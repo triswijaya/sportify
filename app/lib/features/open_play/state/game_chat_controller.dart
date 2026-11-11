@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/state/auth_providers.dart';
 import '../../chat/state/chat_controller.dart' show clientIdGeneratorProvider;
+import '../../push/data/push_notifier.dart';
 import '../data/game_chat_repository.dart';
 import '../data/game_message.dart';
 
@@ -235,6 +236,8 @@ class GameChatController extends Notifier<GameChatState> {
       final stored = await _repo.send(gameId, body, clientId);
       if (!ref.mounted) return;
       state = state.copyWith(messages: _merge(state.messages, _stored(stored)));
+      // The message is safe on the server; now tell the others. Not waited for: it never delays or fails a send.
+      unawaited(ref.read(pushNotifierProvider).notify(PushKind.gameMessage, stored.id));
     } on GameChatFailure catch (failure) {
       if (ref.mounted) _replace(clientId, (m) => m.failed(failure));
     } catch (_) {

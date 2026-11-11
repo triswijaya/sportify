@@ -1,10 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../chat/state/chat_controller.dart';
 import '../../chat/state/chat_providers.dart';
 import '../../chat/ui/chat_tab.dart';
+import '../../chat/ui/conversation_page.dart';
+import '../../open_play/state/open_play_controller.dart';
+import '../../open_play/ui/game_chat_page.dart';
 import '../../open_play/ui/open_play_tab.dart';
+import '../../push/data/push_service.dart';
+import '../../push/state/push_registrar.dart';
 import '../../profile/ui/profile_tab.dart';
 import '../../swipe/ui/swipe_page.dart';
 
@@ -24,10 +31,34 @@ class _HomePageState extends ConsumerState<HomePage> {
     super.initState();
     // Messages written before the app was closed, or while offline, go out now.
     ref.read(chatOutboxProvider).kick();
+    // Notifications: allow them and tell the server which device this is. Never throws.
+    unawaited(ref.read(pushRegistrarProvider).start());
+  }
+
+  /// A tapped notification opens the chat it was about.
+  void _open(PushTarget target) {
+    final page = switch (target) {
+      GameChatTarget(:final gameId) => GameChatPage(
+        gameId: gameId,
+        title:
+            ref.read(openPlayControllerProvider).games.where((g) => g.id == gameId).firstOrNull?.title ?? 'Game chat',
+      ),
+      DirectChatTarget(:final otherId) => ConversationPage(
+        otherId: otherId,
+        name:
+            ref.read(conversationsProvider).value?.where((c) => c.otherId == otherId).firstOrNull?.displayName ??
+            'Chat',
+      ),
+    };
+    Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => page));
   }
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(pushTapsProvider, (_, tap) {
+      final target = tap.value;
+      if (target != null) _open(target);
+    });
     return Scaffold(
       // IndexedStack keeps every tab alive, so the swipe deck is not reloaded when you come back to it.
       body: IndexedStack(

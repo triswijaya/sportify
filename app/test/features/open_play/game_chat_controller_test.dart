@@ -5,12 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/chat/state/chat_controller.dart' show clientIdGeneratorProvider;
 import 'package:sportify/features/open_play/data/game_chat_repository.dart';
+import 'package:sportify/features/push/data/push_notifier.dart';
 import 'package:sportify/features/open_play/state/game_chat_controller.dart';
 
 import '../../support/fake_game_chat_repository.dart';
+import '../../support/fake_push.dart';
 
 void main() {
   late FakeGameChatRepository repo;
+  late FakePushNotifier push;
   late ProviderContainer container;
   var ids = 0;
 
@@ -18,6 +21,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         gameChatRepositoryProvider.overrideWithValue(repo),
+        pushNotifierProvider.overrideWithValue(push),
         currentUserIdProvider.overrideWithValue('me'),
         clientIdGeneratorProvider.overrideWithValue(() => 'client-${++ids}'),
       ],
@@ -33,6 +37,7 @@ void main() {
 
   setUp(() {
     repo = FakeGameChatRepository();
+    push = FakePushNotifier();
     ids = 0;
   });
 
@@ -106,6 +111,38 @@ void main() {
       repo.subscribed('g1'); // it dropped and came back
       await pumpEventQueue();
       expect(bodies(), ['sent while you were away']);
+    });
+  });
+
+  group('notifying the others', () {
+    test('a stored message is announced for pushing, by its server id', () async {
+      await start();
+      await controller().send('hello team');
+      await pumpEventQueue();
+
+      expect(push.calls, hasLength(1));
+      expect(push.calls.single.kind, PushKind.gameMessage);
+      expect(push.calls.single.messageId, state().messages.single.id);
+    });
+
+    test('a message that did not reach the server is not announced', () async {
+      await start();
+      repo.sendError = const GameChatFailure(GameChatFailureKind.unknown, 'Not sent. Check your connection.');
+      await controller().send('hello team');
+      await pumpEventQueue();
+
+      expect(push.calls, isEmpty);
+    });
+
+    test('a retry that gets through is announced once', () async {
+      await start();
+      repo.sendError = const GameChatFailure(GameChatFailureKind.unknown, 'Not sent. Check your connection.');
+      await controller().send('hello team');
+      repo.sendError = null;
+      await controller().retry(state().messages.single.clientId);
+      await pumpEventQueue();
+
+      expect(push.calls, hasLength(1));
     });
   });
 

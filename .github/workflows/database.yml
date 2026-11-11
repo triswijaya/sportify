@@ -27,6 +27,8 @@ jobs:
 
       - run: deno check supabase/functions/delete-account/index.ts
 
+      - run: deno check supabase/functions/send-push/index.ts
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
