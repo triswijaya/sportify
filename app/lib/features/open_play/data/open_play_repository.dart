@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../core/supabase.dart';
 import 'open_play.dart';
 
-enum OpenPlayFailureKind { full, started, notFound, host, invalid, unknown }
+enum OpenPlayFailureKind { full, started, notFound, host, notHost, invalid, unknown }
 
 /// A failure the UI can show as is: the message is already for the user.
 class OpenPlayFailure implements Exception {
@@ -32,6 +32,26 @@ OpenPlayFailure leaveFailureFrom(PostgrestException e) => switch (e.code) {
   'OP003' => const OpenPlayFailure(OpenPlayFailureKind.notFound, 'This game is no longer available.'),
   'OP004' => const OpenPlayFailure(OpenPlayFailureKind.host, "You're hosting this game, so you can't leave it."),
   _ => const OpenPlayFailure(OpenPlayFailureKind.unknown, "Couldn't leave. Check your connection."),
+};
+
+/// Maps the database error codes of `update_open_play`. 23514 is a column check (lengths, 2 to
+/// 100 players), as when creating.
+OpenPlayFailure updateFailureFrom(PostgrestException e) => switch (e.code) {
+  'OP002' => const OpenPlayFailure(OpenPlayFailureKind.started, 'This game has already started.'),
+  'OP003' => const OpenPlayFailure(OpenPlayFailureKind.notFound, 'This game is no longer available.'),
+  'OP005' => const OpenPlayFailure(OpenPlayFailureKind.notHost, 'Only the host can change this game.'),
+  'OP006' => const OpenPlayFailure(OpenPlayFailureKind.invalid, 'More players have already joined than that.'),
+  'OP007' => const OpenPlayFailure(OpenPlayFailureKind.invalid, 'The start time must be in the future.'),
+  '23514' => const OpenPlayFailure(OpenPlayFailureKind.invalid, 'Check the title, venue and number of players.'),
+  _ => const OpenPlayFailure(OpenPlayFailureKind.unknown, "Couldn't save the changes. Check your connection."),
+};
+
+/// Maps the database error codes of `cancel_open_play`.
+OpenPlayFailure cancelFailureFrom(PostgrestException e) => switch (e.code) {
+  'OP002' => const OpenPlayFailure(OpenPlayFailureKind.started, 'This game has already started.'),
+  'OP003' => const OpenPlayFailure(OpenPlayFailureKind.notFound, 'This game is no longer available.'),
+  'OP005' => const OpenPlayFailure(OpenPlayFailureKind.notHost, 'Only the host can cancel this game.'),
+  _ => const OpenPlayFailure(OpenPlayFailureKind.unknown, "Couldn't cancel the game. Check your connection."),
 };
 
 /// Maps the errors of inserting an open play. 42501 is the row policy (the start must be
@@ -73,6 +93,40 @@ class OpenPlayRepository {
       });
     } on PostgrestException catch (e) {
       throw createFailureFrom(e);
+    }
+  }
+
+  /// Changes my game. The sport stays. The database refuses a start in the past, a capacity
+  /// below the players already in, and anyone but the host.
+  Future<void> update(
+    String id, {
+    required String title,
+    required DateTime startsAt,
+    required String venue,
+    required int maxPlayers,
+  }) async {
+    try {
+      await _client.rpc(
+        'update_open_play',
+        params: {
+          'p_open_play_id': id,
+          'p_title': title,
+          'p_starts_at': startsAt.toUtc().toIso8601String(),
+          'p_venue_name': venue,
+          'p_max_players': maxPlayers,
+        },
+      );
+    } on PostgrestException catch (e) {
+      throw updateFailureFrom(e);
+    }
+  }
+
+  /// Removes my game and its players. Only the host can, and only before it starts.
+  Future<void> cancel(String id) async {
+    try {
+      await _client.rpc('cancel_open_play', params: {'p_open_play_id': id});
+    } on PostgrestException catch (e) {
+      throw cancelFailureFrom(e);
     }
   }
 

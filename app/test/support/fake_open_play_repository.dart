@@ -23,6 +23,9 @@ class FakeOpenPlayRepository implements OpenPlayRepository {
   /// Thrown by [create] when set.
   Object? createError;
 
+  /// Thrown by [update] and [cancel] when set.
+  Object? manageError;
+
   /// Thrown by [leave] and [fetchParticipants] when set.
   Object? leaveError;
   Object? participantsError;
@@ -33,6 +36,8 @@ class FakeOpenPlayRepository implements OpenPlayRepository {
   final fetchCalls = <String?>[];
   final joinCalls = <String>[];
   final leaveCalls = <String>[];
+  final cancelCalls = <String>[];
+  final updateCalls = <({String id, String title, DateTime startsAt, String venue, int maxPlayers})>[];
   final participantsCalls = <String>[];
   final createCalls = <({String sport, String title, DateTime startsAt, String venue, int maxPlayers})>[];
 
@@ -82,6 +87,34 @@ class FakeOpenPlayRepository implements OpenPlayRepository {
     await hold?.future;
     if (participantsError != null) throw participantsError!;
     return participants[id] ?? const [];
+  }
+
+  @override
+  Future<void> update(
+    String id, {
+    required String title,
+    required DateTime startsAt,
+    required String venue,
+    required int maxPlayers,
+  }) async {
+    updateCalls.add((id: id, title: title, startsAt: startsAt, venue: venue, maxPlayers: maxPlayers));
+    await hold?.future;
+    if (manageError != null) throw manageError!;
+    games = [
+      for (final g in games)
+        if (g.id == id) g.copyWith(title: title, startsAt: startsAt, venueName: venue, maxPlayers: maxPlayers) else g,
+    ];
+  }
+
+  @override
+  Future<void> cancel(String id) async {
+    cancelCalls.add(id);
+    await hold?.future;
+    if (manageError != null) throw manageError!;
+    games = [
+      for (final g in games)
+        if (g.id != id) g,
+    ];
   }
 
   @override

@@ -130,6 +130,40 @@ class OpenPlayController extends Notifier<OpenPlayState> {
     return null;
   }
 
+  /// Changes my game and refreshes the list. Returns null on success, otherwise the text to
+  /// show on the form.
+  Future<String?> update(
+    String id, {
+    required String title,
+    required DateTime startsAt,
+    required String venue,
+    required int maxPlayers,
+  }) async {
+    try {
+      await _repo.update(id, title: title, startsAt: startsAt, venue: venue, maxPlayers: maxPlayers);
+    } on OpenPlayFailure catch (failure) {
+      return failure.message;
+    } catch (_) {
+      return "Couldn't save the changes. Check your connection.";
+    }
+    if (ref.mounted) await _fetch();
+    return null;
+  }
+
+  /// Cancels my game and refreshes the list. Returns null on success, otherwise the text to show.
+  /// Nothing is hidden before the server agrees: a cancelled game cannot be brought back.
+  Future<String?> cancel(String id) async {
+    try {
+      await _repo.cancel(id);
+    } on OpenPlayFailure catch (failure) {
+      return failure.message;
+    } catch (_) {
+      return "Couldn't cancel the game. Check your connection.";
+    }
+    if (ref.mounted) await _fetch();
+    return null;
+  }
+
   void setFilter(GameFilter filter) => state = state.copyWith(filter: filter);
 
   void setQuery(String query) => state = state.copyWith(query: query);

@@ -168,6 +168,97 @@ void main() {
     });
   });
 
+  group('update', () {
+    Future<void> update() => repo.update(
+      'g1',
+      title: 'Doubles night',
+      startsAt: DateTime.utc(2026, 11, 20, 11),
+      venue: 'GOR Senayan',
+      maxPlayers: 6,
+    );
+
+    test('calls update_open_play with the argument names the function declares', () async {
+      respond = (_) => http.Response('', 204);
+      await update();
+
+      expect(sent.single.url.path, '/rest/v1/rpc/update_open_play');
+      // The same names are pinned on the SQL side in supabase/tests/database/open_play_manage.test.sql.
+      expect(jsonDecode(sent.single.body), {
+        'p_open_play_id': 'g1',
+        'p_title': 'Doubles night',
+        'p_starts_at': '2026-11-20T11:00:00.000Z',
+        'p_venue_name': 'GOR Senayan',
+        'p_max_players': 6,
+      });
+    });
+
+    for (final (code, kind, text) in [
+      ('OP002', OpenPlayFailureKind.started, 'This game has already started.'),
+      ('OP003', OpenPlayFailureKind.notFound, 'This game is no longer available.'),
+      ('OP005', OpenPlayFailureKind.notHost, 'Only the host can change this game.'),
+      ('OP006', OpenPlayFailureKind.invalid, 'More players have already joined than that.'),
+      ('OP007', OpenPlayFailureKind.invalid, 'The start time must be in the future.'),
+      ('23514', OpenPlayFailureKind.invalid, 'Check the title, venue and number of players.'),
+    ]) {
+      test('maps $code to $kind with a message the person can act on', () async {
+        respond = (_) => json({'code': code, 'message': 'internal text', 'details': null, 'hint': null}, status: 400);
+        await expectLater(
+          update(),
+          throwsA(isA<OpenPlayFailure>().having((e) => e.kind, 'kind', kind).having((e) => e.message, 'message', text)),
+        );
+      });
+    }
+
+    test('an unknown error says nothing about the server', () async {
+      respond = (_) =>
+          json({'code': 'XX000', 'message': 'secret internals', 'details': null, 'hint': null}, status: 400);
+      await expectLater(
+        update(),
+        throwsA(
+          isA<OpenPlayFailure>()
+              .having((e) => e.kind, 'kind', OpenPlayFailureKind.unknown)
+              .having((e) => e.message, 'message', allOf(contains('save'), isNot(contains('secret')))),
+        ),
+      );
+    });
+  });
+
+  group('cancel', () {
+    test('calls cancel_open_play with the game id', () async {
+      respond = (_) => http.Response('', 204);
+      await repo.cancel('g1');
+
+      expect(sent.single.url.path, '/rest/v1/rpc/cancel_open_play');
+      expect(jsonDecode(sent.single.body), {'p_open_play_id': 'g1'});
+    });
+
+    for (final (code, kind) in [
+      ('OP002', OpenPlayFailureKind.started),
+      ('OP003', OpenPlayFailureKind.notFound),
+      ('OP005', OpenPlayFailureKind.notHost),
+    ]) {
+      test('maps $code to $kind', () async {
+        respond = (_) => json({'code': code, 'message': 'internal text', 'details': null, 'hint': null}, status: 400);
+        await expectLater(repo.cancel('g1'), throwsA(isA<OpenPlayFailure>().having((e) => e.kind, 'kind', kind)));
+      });
+    }
+
+    test('an unknown error says nothing about the server', () async {
+      respond = (_) =>
+          json({'code': 'XX000', 'message': 'secret internals', 'details': null, 'hint': null}, status: 400);
+      await expectLater(
+        repo.cancel('g1'),
+        throwsA(
+          isA<OpenPlayFailure>().having(
+            (e) => e.message,
+            'message',
+            allOf(contains('cancel'), isNot(contains('secret'))),
+          ),
+        ),
+      );
+    });
+  });
+
   group('create', () {
     Future<void> create() => repo.create(
       sport: 'badminton',

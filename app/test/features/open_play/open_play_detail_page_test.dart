@@ -5,6 +5,7 @@ import 'package:sportify/core/theme.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/open_play/data/open_play.dart';
 import 'package:sportify/features/open_play/data/open_play_repository.dart';
+import 'package:sportify/features/open_play/ui/create_open_play_page.dart';
 import 'package:sportify/features/open_play/ui/open_play_detail_page.dart';
 import 'package:sportify/features/open_play/ui/open_play_tab.dart';
 import 'package:sportify/features/profile/data/models.dart';
@@ -127,12 +128,120 @@ void main() {
     expect(find.text('2 of 4 players'), findsWidgets);
   });
 
-  testWidgets('the host cannot leave their own game', (tester) async {
-    repo.games = [game('a', title: 'Evening doubles', players: 2, maxPlayers: 4, joined: true)];
-    await openDetail(tester, me: 'host-1');
+  group('as the host', () {
+    setUp(() {
+      repo.games = [game('a', title: 'Evening doubles', players: 3, maxPlayers: 4, joined: true)];
+      repo.participants['a'] = const [Participant(id: 'host-1', displayName: 'Rani', username: 'dev_rani')];
+    });
 
-    expect(find.text("You're hosting"), findsOneWidget);
-    expect(tester.widget<FilledButton>(action()).onPressed, isNull);
+    Finder edit() => find.byKey(const Key('detail-edit'));
+    Finder cancel() => find.byKey(const Key('detail-cancel'));
+
+    testWidgets('I can edit or cancel, not leave or join', (tester) async {
+      await openDetail(tester, me: 'host-1');
+
+      expect(edit(), findsOneWidget);
+      expect(cancel(), findsOneWidget);
+      expect(action(), findsNothing);
+      expect(find.text('Leave game'), findsNothing);
+    });
+
+    testWidgets('other people do not get those buttons', (tester) async {
+      await openDetail(tester, me: 'someone-else');
+
+      expect(edit(), findsNothing);
+      expect(cancel(), findsNothing);
+    });
+
+    testWidgets('Keep game closes the question and cancels nothing', (tester) async {
+      await openDetail(tester, me: 'host-1');
+      await tester.tap(cancel());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cancel this game?'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('cancel-keep')));
+      await tester.pumpAndSettle();
+
+      expect(repo.cancelCalls, isEmpty);
+      expect(find.byType(OpenPlayDetailPage), findsOneWidget);
+    });
+
+    testWidgets('cancelling asks first, then removes the game and goes back to the list', (tester) async {
+      await openDetail(tester, me: 'host-1');
+      await tester.tap(cancel());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('cancel-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(repo.cancelCalls, ['a']);
+      expect(find.byType(OpenPlayDetailPage), findsNothing);
+      expect(find.text('Game cancelled.'), findsOneWidget);
+      expect(find.text('Evening doubles'), findsNothing);
+    });
+
+    testWidgets('a refused cancel says why and stays on the game', (tester) async {
+      repo.manageError = const OpenPlayFailure(OpenPlayFailureKind.started, 'This game has already started.');
+      await openDetail(tester, me: 'host-1');
+      await tester.tap(cancel());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('cancel-confirm')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('This game has already started.'), findsOneWidget);
+      expect(find.byType(OpenPlayDetailPage), findsOneWidget);
+    });
+
+    testWidgets('Edit opens the form with the game filled in, the sport locked and a floor on players', (tester) async {
+      await openDetail(tester, me: 'host-1');
+      await tester.tap(edit());
+      await tester.pumpAndSettle();
+
+      String typed(String key) => tester
+          .widget<EditableText>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(EditableText)))
+          .controller
+          .text;
+      expect(find.byType(CreateOpenPlayPage), findsOneWidget);
+      expect(typed('create-title'), 'Evening doubles');
+      expect(typed('create-venue'), 'GOR Senayan');
+      expect(find.text('Badminton'), findsWidgets);
+      expect(tester.widget<Text>(find.byKey(const Key('create-players'))).data, '4');
+
+      // 3 people are in, so 4 can go down to 3 and no further.
+      await tester.tap(find.byKey(const Key('create-players-minus')));
+      await tester.pump();
+      expect(tester.widget<Text>(find.byKey(const Key('create-players'))).data, '3');
+      expect(tester.widget<IconButton>(find.byKey(const Key('create-players-minus'))).onPressed, isNull);
+    });
+
+    testWidgets('saving sends the changes, closes the form and shows them', (tester) async {
+      await openDetail(tester, me: 'host-1');
+      await tester.tap(edit());
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('create-title')), '  Doubles night  ');
+      await tester.ensureVisible(find.byKey(const Key('create-submit')));
+      await tester.tap(find.byKey(const Key('create-submit')));
+      await tester.pumpAndSettle();
+
+      final call = repo.updateCalls.single;
+      expect((call.id, call.title, call.venue, call.maxPlayers), ('a', 'Doubles night', 'GOR Senayan', 4));
+      expect(call.startsAt.toUtc(), DateTime.utc(2026, 11, 14, 11)); // same moment, whatever the phone's zone
+      expect(find.byType(CreateOpenPlayPage), findsNothing);
+      expect(find.text('Doubles night'), findsOneWidget);
+      expect(find.text('Game updated.'), findsOneWidget);
+    });
+
+    testWidgets('a refusal stays on the form with the reason', (tester) async {
+      repo.manageError = const OpenPlayFailure(OpenPlayFailureKind.invalid, 'The start time must be in the future.');
+      await openDetail(tester, me: 'host-1');
+      await tester.tap(edit());
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('create-submit')));
+      await tester.tap(find.byKey(const Key('create-submit')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(CreateOpenPlayPage), findsOneWidget);
+      expect(find.byKey(const Key('create-error')), findsOneWidget);
+    });
   });
 
   testWidgets('a full game I am not in shows Full and cannot be joined', (tester) async {

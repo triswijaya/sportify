@@ -5,9 +5,12 @@ import '../../profile/state/profile_providers.dart';
 import '../data/open_play.dart';
 import '../state/open_play_controller.dart';
 
-/// The form for hosting a game. Pops with `true` once the game is created.
+/// The form for hosting a game, or, with [editing], for changing one (the sport then stays as it is).
+/// Pops with `true` once the game is saved.
 class CreateOpenPlayPage extends ConsumerStatefulWidget {
-  const CreateOpenPlayPage({super.key});
+  const CreateOpenPlayPage({super.key, this.editing});
+
+  final OpenPlay? editing;
 
   @override
   ConsumerState<CreateOpenPlayPage> createState() => _CreateOpenPlayPageState();
@@ -15,11 +18,11 @@ class CreateOpenPlayPage extends ConsumerStatefulWidget {
 
 class _CreateOpenPlayPageState extends ConsumerState<CreateOpenPlayPage> {
   final _form = GlobalKey<FormState>();
-  final _title = TextEditingController();
-  final _venue = TextEditingController();
-  String? _sport;
-  DateTime? _startsAt;
-  var _maxPlayers = 4;
+  late final _title = TextEditingController(text: widget.editing?.title);
+  late final _venue = TextEditingController(text: widget.editing?.venueName);
+  late String? _sport = widget.editing?.sportSlug;
+  late DateTime? _startsAt = widget.editing?.startsAt.toLocal();
+  late var _maxPlayers = widget.editing?.maxPlayers ?? 4;
   var _saving = false;
   String? _error;
 
@@ -52,15 +55,23 @@ class _CreateOpenPlayPageState extends ConsumerState<CreateOpenPlayPage> {
       _saving = true;
       _error = null;
     });
-    final error = await ref
-        .read(openPlayControllerProvider.notifier)
-        .create(
-          sport: _sport!,
-          title: _title.text.trim(),
-          startsAt: _startsAt!,
-          venue: _venue.text.trim(),
-          maxPlayers: _maxPlayers,
-        );
+    final controller = ref.read(openPlayControllerProvider.notifier);
+    final editing = widget.editing;
+    final error = editing == null
+        ? await controller.create(
+            sport: _sport!,
+            title: _title.text.trim(),
+            startsAt: _startsAt!,
+            venue: _venue.text.trim(),
+            maxPlayers: _maxPlayers,
+          )
+        : await controller.update(
+            editing.id,
+            title: _title.text.trim(),
+            startsAt: _startsAt!,
+            venue: _venue.text.trim(),
+            maxPlayers: _maxPlayers,
+          );
     if (!mounted) return;
     if (error == null) {
       Navigator.of(context).pop(true);
@@ -76,9 +87,12 @@ class _CreateOpenPlayPageState extends ConsumerState<CreateOpenPlayPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final sports = ref.watch(sportsProvider).value ?? const [];
+    final editing = widget.editing;
+    // Players already in cannot be squeezed out, so the capacity stops there.
+    final minPlayers = editing?.players ?? 2;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Create game')),
+      appBar: AppBar(title: Text(editing == null ? 'Create game' : 'Edit game')),
       body: SafeArea(
         child: Form(
           key: _form,
@@ -96,15 +110,18 @@ class _CreateOpenPlayPageState extends ConsumerState<CreateOpenPlayPage> {
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(
                 key: const Key('create-sport'),
-                initialValue: _sport,
+                // Not in the list yet while the sports load; asking for a value that is not an item would fail.
+                initialValue: sports.any((s) => s.slug == _sport) ? _sport : null,
                 decoration: const InputDecoration(labelText: 'Sport'),
                 items: [for (final s in sports) DropdownMenuItem(value: s.slug, child: Text(s.name))],
-                onChanged: (v) => setState(() => _sport = v),
-                validator: (v) => v == null ? 'Choose a sport.' : null,
+                // People joined a game of this sport, so it cannot change.
+                onChanged: editing == null ? (v) => setState(() => _sport = v) : null,
+                validator: (v) => editing == null && v == null ? 'Choose a sport.' : null,
               ),
               const SizedBox(height: 20),
               FormField<DateTime>(
                 key: const Key('create-when'),
+                initialValue: _startsAt,
                 validator: (v) {
                   if (v == null) return 'Choose a date and time.';
                   return v.isAfter(DateTime.now()) ? null : 'The start time must be in the future.';
@@ -145,7 +162,7 @@ class _CreateOpenPlayPageState extends ConsumerState<CreateOpenPlayPage> {
                   IconButton(
                     key: const Key('create-players-minus'),
                     tooltip: 'Fewer players',
-                    onPressed: _maxPlayers > 2 ? () => setState(() => _maxPlayers--) : null,
+                    onPressed: _maxPlayers > minPlayers ? () => setState(() => _maxPlayers--) : null,
                     icon: const Icon(Icons.remove_circle_outline),
                   ),
                   SizedBox(
@@ -179,7 +196,7 @@ class _CreateOpenPlayPageState extends ConsumerState<CreateOpenPlayPage> {
                 onPressed: _saving ? null : _submit,
                 child: _saving
                     ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Text('Create game'),
+                    : Text(editing == null ? 'Create game' : 'Save changes'),
               ),
             ],
           ),

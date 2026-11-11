@@ -53,16 +53,23 @@ class OpenPlay {
     return words.every(text.contains);
   }
 
-  OpenPlay copyWith({int? players, bool? joined}) => OpenPlay(
+  OpenPlay copyWith({
+    int? players,
+    bool? joined,
+    String? title,
+    DateTime? startsAt,
+    String? venueName,
+    int? maxPlayers,
+  }) => OpenPlay(
     id: id,
     hostId: hostId,
     hostName: hostName,
     sportSlug: sportSlug,
     sportName: sportName,
-    title: title,
-    startsAt: startsAt,
-    venueName: venueName,
-    maxPlayers: maxPlayers,
+    title: title ?? this.title,
+    startsAt: startsAt ?? this.startsAt,
+    venueName: venueName ?? this.venueName,
+    maxPlayers: maxPlayers ?? this.maxPlayers,
     players: players ?? this.players,
     joined: joined ?? this.joined,
   );

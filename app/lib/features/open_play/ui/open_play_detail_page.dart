@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../auth/state/auth_providers.dart';
 import '../data/open_play.dart';
 import '../state/open_play_controller.dart';
+import 'create_open_play_page.dart';
 
 /// One game: when, where, who is in it, and the button to join or leave.
 class OpenPlayDetailPage extends ConsumerWidget {
@@ -34,6 +35,51 @@ class OpenPlayDetailPage extends ConsumerWidget {
     if (leave == true) ref.read(openPlayControllerProvider.notifier).leave(gameId);
   }
 
+  Future<void> _edit(BuildContext context, OpenPlay game) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => CreateOpenPlayPage(editing: game)));
+    if (saved == true) _say(messenger, 'Game updated.');
+  }
+
+  Future<void> _confirmCancel(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final cancel = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Cancel this game?'),
+        content: const Text('The game is removed and everyone who joined loses their slot.'),
+        actions: [
+          TextButton(
+            key: const Key('cancel-keep'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep game'),
+          ),
+          TextButton(
+            key: const Key('cancel-confirm'),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Cancel game'),
+          ),
+        ],
+      ),
+    );
+    if (cancel != true) return;
+
+    final error = await ref.read(openPlayControllerProvider.notifier).cancel(gameId);
+    if (error == null) {
+      navigator.pop();
+      _say(messenger, 'Game cancelled.');
+    } else {
+      _say(messenger, error);
+    }
+  }
+
+  void _say(ScaffoldMessengerState messenger, String text) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text), behavior: SnackBarBehavior.floating));
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final game = ref.watch(openPlayControllerProvider.select((s) => s.games.where((g) => g.id == gameId).firstOrNull));
@@ -51,16 +97,23 @@ class OpenPlayDetailPage extends ConsumerWidget {
       appBar: AppBar(title: const Text('Game')),
       body: game == null
           ? const Center(child: Text('This game is no longer available.'))
-          : _Body(game: game, onLeave: () => _confirmLeave(context, ref)),
+          : _Body(
+              game: game,
+              onLeave: () => _confirmLeave(context, ref),
+              onEdit: () => _edit(context, game),
+              onCancel: () => _confirmCancel(context, ref),
+            ),
     );
   }
 }
 
 class _Body extends ConsumerWidget {
-  const _Body({required this.game, required this.onLeave});
+  const _Body({required this.game, required this.onLeave, required this.onEdit, required this.onCancel});
 
   final OpenPlay game;
   final VoidCallback onLeave;
+  final VoidCallback onEdit;
+  final VoidCallback onCancel;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -83,7 +136,22 @@ class _Body extends ConsumerWidget {
 
     final Widget action;
     if (isHost) {
-      action = const FilledButton(key: Key('detail-action'), onPressed: null, child: Text("You're hosting"));
+      action = Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              key: const Key('detail-cancel'),
+              style: OutlinedButton.styleFrom(foregroundColor: theme.colorScheme.error),
+              onPressed: onCancel,
+              child: const Text('Cancel game'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FilledButton(key: const Key('detail-edit'), onPressed: onEdit, child: const Text('Edit game')),
+          ),
+        ],
+      );
     } else if (game.joined) {
       action = OutlinedButton(key: const Key('detail-action'), onPressed: onLeave, child: const Text('Leave game'));
     } else if (game.isFull) {

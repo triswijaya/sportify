@@ -297,6 +297,71 @@ void main() {
     });
   });
 
+  group('managing my game', () {
+    Future<String?> update({String title = 'Doubles night'}) => controller().update(
+      'a',
+      title: title,
+      startsAt: DateTime.utc(2026, 11, 20, 9),
+      venue: 'GOR Senayan',
+      maxPlayers: 6,
+    );
+
+    test('an edit is sent, then the list shows the new details', () async {
+      await start();
+      final error = await update();
+      await pumpEventQueue();
+
+      expect(error, isNull);
+      expect(repo.updateCalls.single.id, 'a');
+      expect(shown('a').title, 'Doubles night');
+      expect(shown('a').maxPlayers, 6);
+    });
+
+    test('a refusal comes back as text and the list stays as it was', () async {
+      await start();
+      repo.manageError = const OpenPlayFailure(
+        OpenPlayFailureKind.invalid,
+        'More players have already joined than that.',
+      );
+
+      expect(await update(), 'More players have already joined than that.');
+      expect(shown('a').title, 'Evening doubles');
+    });
+
+    test('a dropped connection says so', () async {
+      await start();
+      repo.manageError = StateError('offline');
+
+      expect(await update(), "Couldn't save the changes. Check your connection.");
+    });
+
+    test('cancelling removes the game from the list', () async {
+      await start();
+      final error = await controller().cancel('a');
+      await pumpEventQueue();
+
+      expect(error, isNull);
+      expect(repo.cancelCalls, ['a']);
+      expect(state().games.map((g) => g.id), ['b', 'c']);
+    });
+
+    test('a refused cancel keeps the game and says why', () async {
+      await start();
+      repo.manageError = const OpenPlayFailure(OpenPlayFailureKind.started, 'This game has already started.');
+
+      expect(await controller().cancel('a'), 'This game has already started.');
+      expect(state().games.map((g) => g.id), contains('a'));
+    });
+
+    test('a dropped connection while cancelling keeps the game and says so', () async {
+      await start();
+      repo.manageError = StateError('offline');
+
+      expect(await controller().cancel('a'), "Couldn't cancel the game. Check your connection.");
+      expect(state().games.map((g) => g.id), contains('a'));
+    });
+  });
+
   group('creating', () {
     Future<String?> create({String title = 'Sunday smash'}) => controller().create(
       sport: 'badminton',
