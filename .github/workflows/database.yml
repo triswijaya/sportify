@@ -11,6 +11,22 @@ permissions:
   contents: read
 
 jobs:
+  # The Edge Function's request handling has no network in it, so plain Deno runs its tests.
+  # tests/functions/delete_account.sh needs the edge runtime and is run by hand.
+  functions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - run: deno test supabase/functions/
+
+      - run: deno check supabase/functions/delete-account/index.ts
+
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 20

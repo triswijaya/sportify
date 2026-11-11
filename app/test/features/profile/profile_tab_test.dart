@@ -1,15 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sportify/core/theme.dart';
 import 'package:sportify/features/auth/data/auth_repository.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
+import 'package:sportify/features/profile/data/account_repository.dart';
 import 'package:sportify/features/profile/data/models.dart';
 import 'package:sportify/features/profile/data/profile_repository.dart';
 import 'package:sportify/features/profile/ui/edit_profile_page.dart';
 import 'package:sportify/features/profile/ui/profile_tab.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../support/fake_account_repository.dart';
 import '../../support/fake_auth_repository.dart';
 import '../../support/fake_profile_repository.dart';
 
@@ -28,6 +32,7 @@ final _session = Session(
 void main() {
   late FakeProfileRepository profiles;
   late FakeAuthRepository auth;
+  late FakeAccountRepository account;
 
   Future<void> pumpTab(WidgetTester tester) async {
     tester.view.physicalSize = const Size(402, 1000);
@@ -38,6 +43,7 @@ void main() {
       ProviderScope(
         overrides: [
           authRepositoryProvider.overrideWithValue(auth),
+          accountRepositoryProvider.overrideWithValue(account),
           profileRepositoryProvider.overrideWithValue(profiles),
           sessionProvider.overrideWith((ref) => Stream.value(_session)),
         ],
@@ -52,6 +58,7 @@ void main() {
 
   setUp(() {
     auth = FakeAuthRepository();
+    account = FakeAccountRepository();
     profiles = FakeProfileRepository(
       profile: const Profile(
         id: 'user-1',
@@ -105,6 +112,108 @@ void main() {
     await tester.pump();
 
     expect(auth.calls, ['signOut']);
+  });
+
+  group('delete account', () {
+    Future<void> openDialog(WidgetTester tester) async {
+      await pumpTab(tester);
+      await tester.ensureVisible(find.byKey(const Key('profile-delete')));
+      await tester.tap(find.byKey(const Key('profile-delete')));
+      await tester.pumpAndSettle();
+    }
+
+    Finder confirm() => find.byKey(const Key('delete-confirm'));
+    Future<void> typeName(WidgetTester tester, String text) async {
+      await tester.enterText(find.byKey(const Key('delete-name')), text);
+      await tester.pump();
+    }
+
+    testWidgets('asks first, says what goes, and cannot be confirmed yet', (tester) async {
+      await openDialog(tester);
+
+      expect(find.text('Delete your account?'), findsOneWidget);
+      expect(find.textContaining('cannot be undone'), findsOneWidget);
+      expect(tester.widget<TextButton>(confirm()).onPressed, isNull);
+      expect(account.deleteCalls, 0);
+    });
+
+    testWidgets('only my exact username unlocks the button', (tester) async {
+      await openDialog(tester);
+
+      await typeName(tester, 'tri');
+      expect(tester.widget<TextButton>(confirm()).onPressed, isNull);
+      await typeName(tester, 'somebody');
+      expect(tester.widget<TextButton>(confirm()).onPressed, isNull);
+      await typeName(tester, 'tris');
+      expect(tester.widget<TextButton>(confirm()).onPressed, isNotNull);
+    });
+
+    testWidgets('Cancel deletes nothing', (tester) async {
+      await openDialog(tester);
+      await typeName(tester, 'tris');
+      await tester.tap(find.byKey(const Key('delete-cancel')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delete your account?'), findsNothing);
+      expect(account.deleteCalls, 0);
+      expect(auth.calls, isEmpty);
+    });
+
+    testWidgets('confirming deletes the account, closes the dialog and signs out', (tester) async {
+      await openDialog(tester);
+      await typeName(tester, 'tris');
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+
+      expect(account.deleteCalls, 1);
+      expect(auth.calls, ['signOut']);
+      expect(find.text('Delete your account?'), findsNothing);
+    });
+
+    testWidgets('a failure stays on the dialog with the reason, signs nobody out, and can be retried', (tester) async {
+      account.error = const AccountFailure(AccountFailureKind.unknown, "Couldn't delete your account. Try again.");
+      await openDialog(tester);
+      await typeName(tester, 'tris');
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+
+      expect(find.text('Delete your account?'), findsOneWidget);
+      expect(find.text("Couldn't delete your account. Try again."), findsOneWidget);
+      expect(auth.calls, isEmpty);
+      expect(tester.widget<TextButton>(confirm()).onPressed, isNotNull);
+
+      account.error = null;
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+      expect(account.deleteCalls, 2);
+      expect(auth.calls, ['signOut']);
+    });
+
+    testWidgets('an error nobody expected still gets a message', (tester) async {
+      account.error = StateError('boom');
+      await openDialog(tester);
+      await typeName(tester, 'tris');
+      await tester.tap(confirm());
+      await tester.pumpAndSettle();
+
+      expect(find.text("Couldn't delete your account. Try again."), findsOneWidget);
+    });
+
+    testWidgets('while the request is open the buttons are off, so it is sent once', (tester) async {
+      account.hold = Completer<void>();
+      await openDialog(tester);
+      await typeName(tester, 'tris');
+      await tester.tap(confirm());
+      await tester.pump();
+
+      expect(tester.widget<TextButton>(confirm()).onPressed, isNull);
+      expect(tester.widget<TextButton>(find.byKey(const Key('delete-cancel'))).onPressed, isNull);
+      expect(account.deleteCalls, 1);
+
+      account.hold!.complete();
+      await tester.pumpAndSettle();
+      expect(account.deleteCalls, 1);
+    });
   });
 
   group('edit', () {

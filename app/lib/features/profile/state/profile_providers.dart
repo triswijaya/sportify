@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../auth/state/auth_providers.dart';
+import '../data/account_repository.dart';
 import '../data/models.dart';
 import '../data/profile_repository.dart';
 
@@ -50,5 +51,18 @@ Future<String?> saveProfile(WidgetRef ref, {required String displayName, require
     return "Couldn't save. Check your connection.";
   }
   ref.invalidate(myProfileProvider);
+  return null;
+}
+
+/// Deletes my account for good. Returns null on success, otherwise the text to show. It does
+/// not sign out: the caller closes its dialog first, then signs out.
+Future<String?> deleteMyAccount(WidgetRef ref) async {
+  try {
+    await ref.read(accountRepositoryProvider).deleteAccount();
+  } on AccountFailure catch (failure) {
+    return failure.message;
+  } catch (_) {
+    return "Couldn't delete your account. Try again.";
+  }
   return null;
 }

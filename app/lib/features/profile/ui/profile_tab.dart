@@ -6,6 +6,7 @@ import '../../../core/theme.dart';
 import '../../auth/state/auth_providers.dart';
 import '../data/models.dart';
 import '../state/profile_providers.dart';
+import 'delete_account_dialog.dart';
 import 'edit_profile_page.dart';
 
 /// Who I am: name, bio, the sports I play with my level, my goals, and Sign out.
@@ -43,6 +44,16 @@ class ProfileTab extends ConsumerWidget {
             onPressed: () => ref.read(authControllerProvider.notifier).signOut(),
             icon: const Icon(Icons.logout),
             label: const Text('Sign out'),
+          ),
+          TextButton(
+            key: const Key('profile-delete'),
+            style: TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.error),
+            onPressed: () => showDialog<void>(
+              context: context,
+              barrierDismissible: false,
+              builder: (_) => DeleteAccountDialog(username: profile.username),
+            ),
+            child: const Text('Delete account'),
           ),
         ],
       ),
