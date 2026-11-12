@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theme.dart';
 import '../../chat/ui/conversation_page.dart';
 import '../../profile/state/profile_providers.dart';
 import '../data/candidate.dart';
@@ -68,7 +69,6 @@ class _SwipePageState extends ConsumerState<SwipePage> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final s = ref.watch(swipeControllerProvider);
     final controller = ref.read(swipeControllerProvider.notifier);
 
@@ -85,102 +85,110 @@ class _SwipePageState extends ConsumerState<SwipePage> {
             // Floats above the Nope / Like buttons: a bar along the bottom edge would cover
             // them, and "Try again" needs them.
             behavior: SnackBarBehavior.floating,
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 92),
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 190),
           ),
         );
     });
 
     final hasCards = s.deck.isNotEmpty;
+    final media = MediaQuery.of(context);
+    // Under the buttons: the floating bar and the gap above it.
+    final below = (media.padding.bottom > 32 ? media.padding.bottom : 32.0) + 78;
 
-    return SafeArea(
-      bottom: false,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 8, 0),
-            child: Row(
-              children: [
-                // Expanded and ellipsis: with large text the title gives way to the filter button.
-                Expanded(
-                  child: Text(
-                    'Sportify',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w800,
+    return MediaQuery(
+      // Fixed-size controls: keep their shape when text is enlarged.
+      data: media.copyWith(textScaler: media.textScaler.clamp(maxScaleFactor: 1.3)),
+      child: ColoredBox(
+        color: SportifyColors.navy,
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(3, 0, 16, 4),
+                child: Row(
+                  children: [
+                    Image.asset(
+                      'assets/images/logo/logoswipe.png',
+                      height: 76,
+                      cacheHeight: 228,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'Sportify',
+                      errorBuilder: (_, _, _) => const SizedBox(height: 76),
                     ),
-                  ),
+                    const Spacer(),
+                    IconButton(
+                      key: const Key('filter'),
+                      tooltip: 'Filter',
+                      onPressed: _openFilter,
+                      icon: Badge(
+                        isLabelVisible: s.sport != null,
+                        backgroundColor: SportifyColors.lime,
+                        child: const Icon(Icons.tune, size: 20, color: Color(0xFF94A3B8)),
+                      ),
+                    ),
+                  ],
                 ),
-                IconButton(
-                  key: const Key('filter'),
-                  tooltip: 'Filter',
-                  onPressed: _openFilter,
-                  icon: Badge(isLabelVisible: s.sport != null, child: const Icon(Icons.tune)),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: hasCards
-                  ? _Deck(deck: s.deck, topCard: _topCard, onSwiped: controller.swipeTop)
-                  : s.loading
-                      ? const Center(child: CircularProgressIndicator())
+              ),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+                  child: hasCards
+                      ? _Deck(deck: s.deck, topCard: _topCard, onSwiped: controller.swipeTop)
+                      : s.loading
+                      ? const Center(child: CircularProgressIndicator(color: SportifyColors.lime))
                       : s.error != null
-                          ? _Notice(
-                              icon: Icons.wifi_off,
-                              text: s.error!,
-                              buttonKey: const Key('retry'),
-                              buttonLabel: 'Try again',
-                              onPressed: controller.reload,
-                            )
-                          : _Notice(
-                              icon: Icons.sports_handball,
-                              text: "You've seen everyone for now.",
-                              hint: 'Check back later, or try a different sport.',
-                              buttonKey: const Key('refresh'),
-                              buttonLabel: 'Refresh',
-                              onPressed: controller.reload,
-                            ),
-            ),
+                      ? _Notice(
+                          icon: Icons.wifi_off,
+                          text: s.error!,
+                          buttonKey: const Key('retry'),
+                          buttonLabel: 'Try again',
+                          onPressed: controller.reload,
+                        )
+                      : _Notice(
+                          icon: Icons.sports_handball,
+                          text: "You've seen everyone for now.",
+                          hint: 'Check back later, or try a different sport.',
+                          buttonKey: const Key('refresh'),
+                          buttonLabel: 'Refresh',
+                          onPressed: controller.reload,
+                        ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(20, 14, 20, below),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _RoundButton(
+                      key: const Key('nope'),
+                      tooltip: 'Nope',
+                      icon: Icons.close,
+                      color: const Color(0xFFEF4444),
+                      onPressed: hasCards ? () => _topCard.fling(SwipeChoice.pass) : null,
+                    ),
+                    const SizedBox(width: 14),
+                    _RoundButton(
+                      key: const Key('details'),
+                      tooltip: 'View profile',
+                      icon: Icons.info,
+                      color: const Color(0xFF38BDF8),
+                      onPressed: hasCards ? () => showCandidateDetails(context, s.deck.first) : null,
+                    ),
+                    const SizedBox(width: 14),
+                    _RoundButton(
+                      key: const Key('like'),
+                      tooltip: 'Like',
+                      icon: Icons.favorite,
+                      color: SportifyColors.green,
+                      onPressed: hasCards ? () => _topCard.fling(SwipeChoice.like) : null,
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _RoundButton(
-                  key: const Key('nope'),
-                  tooltip: 'Nope',
-                  icon: Icons.close,
-                  color: const Color(0xFFD64545),
-                  size: 64,
-                  onPressed: hasCards ? () => _topCard.fling(SwipeChoice.pass) : null,
-                ),
-                const SizedBox(width: 20),
-                _RoundButton(
-                  key: const Key('details'),
-                  tooltip: 'View profile',
-                  icon: Icons.info_outline,
-                  color: theme.colorScheme.secondary,
-                  size: 52,
-                  onPressed: hasCards ? () => showCandidateDetails(context, s.deck.first) : null,
-                ),
-                const SizedBox(width: 20),
-                _RoundButton(
-                  key: const Key('like'),
-                  tooltip: 'Like',
-                  icon: Icons.favorite,
-                  color: const Color(0xFF2E9E4F),
-                  size: 64,
-                  onPressed: hasCards ? () => _topCard.fling(SwipeChoice.like) : null,
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -200,9 +208,9 @@ class _Deck extends StatelessWidget {
     return Stack(
       children: [
         // Painted back to front, so the top card ends up last. Each card behind is a
-        // little narrower and reaches a little further down, so its edge shows under
-        // the one in front. The space for three levels is always reserved, so the top
-        // card does not change size when the deck gets short.
+        // little narrower and starts a little lower, so it shows while the card in front
+        // is being dragged away. All of them end at the same line, so the top card does
+        // not change size when the deck gets short.
         for (var i = shown.length - 1; i >= 0; i--)
           Positioned.fill(
             key: ValueKey(shown[i].id),
@@ -210,7 +218,7 @@ class _Deck extends StatelessWidget {
               // When a card moves up a level it grows into place instead of jumping.
               duration: const Duration(milliseconds: 220),
               curve: Curves.easeOut,
-              padding: EdgeInsets.only(bottom: 14.0 * (2 - i), left: 10.0 * i, right: 10.0 * i),
+              padding: EdgeInsets.only(top: 25.0 * i, left: 9.0 * i, right: 9.0 * i),
               child: SwipeableCard(
                 enabled: i == 0,
                 controller: topCard,
@@ -224,34 +232,39 @@ class _Deck extends StatelessWidget {
   }
 }
 
+/// A round 62 point button on the blue of the bar, ringed and glowing in its own colour.
 class _RoundButton extends StatelessWidget {
   const _RoundButton({
     super.key,
     required this.tooltip,
     required this.icon,
     required this.color,
-    required this.size,
     required this.onPressed,
   });
 
   final String tooltip;
   final IconData icon;
   final Color color;
-  final double size;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      icon: Icon(icon, color: onPressed == null ? Colors.black26 : color, size: size * 0.45),
-      style: IconButton.styleFrom(
-        fixedSize: Size.square(size),
-        backgroundColor: Colors.white,
-        elevation: 3,
-        shadowColor: Colors.black26,
-        shape: const CircleBorder(),
+    final enabled = onPressed != null;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        boxShadow: enabled ? [BoxShadow(color: color.withValues(alpha: 0.25), blurRadius: 16, offset: const Offset(0, 4))] : null,
+      ),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(icon, color: enabled ? color : color.withValues(alpha: 0.3), size: 26),
+        style: IconButton.styleFrom(
+          fixedSize: const Size.square(62),
+          backgroundColor: SportifyColors.blue,
+          disabledBackgroundColor: SportifyColors.blue.withValues(alpha: 0.5),
+          shape: CircleBorder(side: BorderSide(color: color.withValues(alpha: enabled ? 0.35 : 0.15), width: 2)),
+        ),
       ),
     );
   }
@@ -283,15 +296,24 @@ class _Notice extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: theme.colorScheme.primary),
+            Icon(icon, size: 56, color: SportifyColors.lime),
             const SizedBox(height: 16),
-            Text(text, textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
+            Text(
+              text,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(color: SportifyColors.cream),
+            ),
             if (hint != null) ...[
               const SizedBox(height: 8),
-              Text(hint!, textAlign: TextAlign.center),
+              Text(hint!, textAlign: TextAlign.center, style: TextStyle(color: SportifyColors.cream.withValues(alpha: 0.7))),
             ],
             const SizedBox(height: 20),
-            FilledButton(key: buttonKey, onPressed: onPressed, child: Text(buttonLabel)),
+            FilledButton(
+              key: buttonKey,
+              onPressed: onPressed,
+              style: FilledButton.styleFrom(backgroundColor: SportifyColors.lime, foregroundColor: SportifyColors.navy),
+              child: Text(buttonLabel),
+            ),
           ],
         ),
       ),

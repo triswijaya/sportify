@@ -137,9 +137,10 @@ class _Page extends StatelessWidget {
       AppTab.profile => 680.0,
     };
     if (width == null) return page;
-    // Stops above the floating bar.
+    // Stops above the floating bar; the swipe page keeps its buttons clear of it on its own.
+    final bottom = tab == AppTab.swipe ? 0.0 : 100.0;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 100),
+      padding: EdgeInsets.only(bottom: bottom),
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(

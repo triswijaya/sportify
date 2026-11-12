@@ -17,7 +17,7 @@ class CandidateCard extends StatelessWidget {
     final initial = candidate.displayName.isEmpty ? '?' : candidate.displayName.characters.first.toUpperCase();
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(20),
       child: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
@@ -42,11 +42,24 @@ class CandidateCard extends StatelessWidget {
                 ),
               ),
             ),
+            // Darkens the lower part so the name stays readable.
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x00000000), Color(0x00000000), Color(0x26000000), Color(0xBF000000), Color(0xE0000000)],
+                    stops: [0, 0.40, 0.60, 0.85, 1],
+                  ),
+                ),
+              ),
+            ),
             Positioned(top: 16, right: 16, child: _ScoreBadge(score: candidate.score)),
             Positioned(
-              left: 20,
-              right: 20,
-              bottom: 20,
+              left: 22,
+              right: 22,
+              bottom: 22,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -55,14 +68,16 @@ class CandidateCard extends StatelessWidget {
                     candidate.displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.headlineMedium?.copyWith(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
+                    style: const TextStyle(
+                      color: SportifyColors.cream,
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      height: 1.1,
                     ),
                   ),
                   Text(
                     '@${candidate.username}',
-                    style: theme.textTheme.bodyMedium?.copyWith(color: Colors.white70),
+                    style: const TextStyle(color: Color(0xCCFFFFFF), fontSize: 13.5, fontWeight: FontWeight.w600),
                   ),
                   if (candidate.bio != null) ...[
                     const SizedBox(height: 10),

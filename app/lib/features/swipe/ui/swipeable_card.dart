@@ -180,14 +180,14 @@ class _SwipeableCardState extends State<SwipeableCard> with SingleTickerProvider
               children: [
                 widget.child,
                 Positioned(
-                  top: 28,
+                  top: 44,
                   left: 24,
-                  child: _Stamp(text: 'LIKE', color: const Color(0xFF2E9E4F), opacity: progress, angle: -0.2),
+                  child: _Stamp(text: 'LIKE', color: const Color(0xFF74C465), opacity: progress, angle: -0.262),
                 ),
                 Positioned(
-                  top: 28,
+                  top: 44,
                   right: 24,
-                  child: _Stamp(text: 'NOPE', color: const Color(0xFFD64545), opacity: -progress, angle: 0.2),
+                  child: _Stamp(text: 'NOPE', color: const Color(0xFFEF4444), opacity: -progress, angle: 0.262),
                 ),
               ],
             ),
@@ -214,14 +214,14 @@ class _Stamp extends StatelessWidget {
         child: Transform.rotate(
           angle: angle,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             decoration: BoxDecoration(
               border: Border.all(color: color, width: 4),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
               text,
-              style: TextStyle(color: color, fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: 2),
+              style: TextStyle(color: color, fontSize: 32, fontWeight: FontWeight.w900, letterSpacing: 2),
             ),
           ),
         ),
