@@ -143,6 +143,7 @@ class FakeOpenPlayRepository implements OpenPlayRepository {
 /// A game 2 days from now that nobody but the host has joined.
 OpenPlay game(
   String id, {
+  String hostId = 'host-1',
   String title = 'Evening doubles',
   String sportSlug = 'badminton',
   String sportName = 'Badminton',
@@ -152,7 +153,7 @@ OpenPlay game(
   DateTime? startsAt,
 }) => OpenPlay(
   id: id,
-  hostId: 'host-1',
+  hostId: hostId,
   hostName: 'Rani',
   sportSlug: sportSlug,
   sportName: sportName,

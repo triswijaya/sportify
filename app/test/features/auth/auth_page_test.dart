@@ -13,12 +13,17 @@ void main() {
 
   setUp(() => repo = FakeAuthRepository());
 
-  Future<void> pumpPage(WidgetTester tester) => tester.pumpWidget(
-        ProviderScope(
-          overrides: [authRepositoryProvider.overrideWithValue(repo)],
-          child: const MaterialApp(home: AuthPage()),
-        ),
-      );
+  // Opens the page and goes to the email form, the way a person does.
+  Future<void> pumpPage(WidgetTester tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [authRepositoryProvider.overrideWithValue(repo)],
+        child: const MaterialApp(home: AuthPage()),
+      ),
+    );
+    await tester.tap(find.byKey(const Key('continue-email')));
+    await tester.pumpAndSettle();
+  }
 
   Future<void> fill(WidgetTester tester, {String email = 'tris@sportify.test', String password = 'secret1'}) async {
     await tester.enterText(find.byKey(const Key('email')), email);
@@ -29,7 +34,7 @@ void main() {
 
   testWidgets('starts in sign-in mode', (tester) async {
     await pumpPage(tester);
-    expect(find.descendant(of: submit, matching: find.text('Sign in')), findsOneWidget);
+    expect(find.descendant(of: submit, matching: find.text('Log In')), findsOneWidget);
   });
 
   testWidgets('empty fields show messages and call nothing', (tester) async {
@@ -78,18 +83,19 @@ void main() {
     await tester.tap(submit);
     await tester.pump();
 
-    expect(tester.widget<FilledButton>(submit).onPressed, isNull);
+    expect(tester.widget<InkWell>(find.descendant(of: submit, matching: find.byType(InkWell))).onTap, isNull);
 
     repo.hold!.complete();
     await tester.pumpAndSettle();
-    expect(tester.widget<FilledButton>(submit).onPressed, isNotNull);
+    expect(tester.widget<InkWell>(find.descendant(of: submit, matching: find.byType(InkWell))).onTap, isNotNull);
   });
 
   testWidgets('the toggle switches to sign-up and signs up', (tester) async {
     await pumpPage(tester);
+    await tester.ensureVisible(find.byKey(const Key('toggle-mode')));
     await tester.tap(find.byKey(const Key('toggle-mode')));
     await tester.pump();
-    expect(find.descendant(of: submit, matching: find.text('Create account')), findsOneWidget);
+    expect(find.descendant(of: submit, matching: find.text('Sign Up')), findsOneWidget);
 
     await fill(tester);
     await tester.tap(submit);
@@ -100,6 +106,7 @@ void main() {
   testWidgets('tells the user to check their email when confirmation is required', (tester) async {
     repo.signUpStartsSession = false;
     await pumpPage(tester);
+    await tester.ensureVisible(find.byKey(const Key('toggle-mode')));
     await tester.tap(find.byKey(const Key('toggle-mode')));
     await tester.pump();
     await fill(tester);
@@ -118,8 +125,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Wrong email or password.'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('toggle-mode')));
     await tester.tap(find.byKey(const Key('toggle-mode')));
     await tester.pump();
     expect(find.text('Wrong email or password.'), findsNothing);
+  });
+
+  group('the welcome screen', () {
+    Future<void> pumpWelcome(WidgetTester tester) => tester.pumpWidget(
+      ProviderScope(
+        overrides: [authRepositoryProvider.overrideWithValue(repo)],
+        child: const MaterialApp(home: AuthPage()),
+      ),
+    );
+
+    testWidgets('greets, and offers email, Google and a way to sign up', (tester) async {
+      await pumpWelcome(tester);
+
+      expect(find.text('Move Better.'), findsOneWidget);
+      expect(find.text('Play Together.'), findsOneWidget);
+      expect(find.text('Continue with Email'), findsOneWidget);
+      expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.byKey(const Key('email')), findsNothing);
+    });
+
+    testWidgets('Create Account opens the form in sign-up mode', (tester) async {
+      await pumpWelcome(tester);
+      await tester.tap(find.byKey(const Key('welcome-signup')));
+      await tester.pumpAndSettle();
+
+      expect(find.descendant(of: submit, matching: find.text('Sign Up')), findsOneWidget);
+    });
+
+    testWidgets('the back button returns to the welcome screen', (tester) async {
+      await pumpWelcome(tester);
+      await tester.tap(find.byKey(const Key('continue-email')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('email')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('back')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('email')), findsNothing);
+      expect(find.text('Continue with Email'), findsOneWidget);
+    });
+
+    testWidgets('Google says it is not there yet instead of doing nothing', (tester) async {
+      await pumpWelcome(tester);
+      await tester.tap(find.byKey(const Key('google')));
+      await tester.pump();
+      expect(find.text('Masuk dengan Google segera hadir.'), findsOneWidget);
+    });
+
+    testWidgets('the eye shows and hides the password', (tester) async {
+      await pumpWelcome(tester);
+      await tester.tap(find.byKey(const Key('continue-email')));
+      await tester.pumpAndSettle();
+
+      bool obscured() => tester
+          .widget<EditableText>(
+            find.descendant(of: find.byKey(const Key('password')), matching: find.byType(EditableText)),
+          )
+          .obscureText;
+      expect(obscured(), isTrue);
+      await tester.tap(find.byKey(const Key('toggle-password')));
+      await tester.pump();
+      expect(obscured(), isFalse);
+    });
   });
 }

@@ -1,0 +1,99 @@
+// A way to look at the app on a simulator without a backend: the real app, wired to the test fakes.
+// flutter run -d <simulator> -t test/dev/preview_main.dart [--dart-define=SIGNED_OUT=true]
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:sportify/app.dart';
+import 'package:sportify/features/auth/state/auth_providers.dart';
+import 'package:sportify/features/auth/data/auth_repository.dart';
+import 'package:sportify/features/chat/data/chat_models.dart';
+import 'package:sportify/features/chat/data/chat_repository.dart';
+import 'package:sportify/features/chat/data/chat_store.dart';
+import 'package:sportify/features/chat/state/chat_providers.dart';
+import 'package:sportify/features/open_play/data/game_chat_repository.dart';
+import 'package:sportify/features/open_play/data/open_play_repository.dart';
+import 'package:sportify/features/profile/data/models.dart';
+import 'package:sportify/features/profile/data/profile_repository.dart';
+import 'package:sportify/features/push/data/device_repository.dart';
+import 'package:sportify/features/push/data/push_service.dart';
+import 'package:sportify/features/swipe/data/swipe_repository.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../support/candidates.dart';
+import '../support/fake_auth_repository.dart';
+import '../support/fake_chat_repository.dart';
+import '../support/fake_game_chat_repository.dart';
+import '../support/fake_open_play_repository.dart';
+import '../support/fake_profile_repository.dart';
+import '../support/fake_push.dart';
+import '../support/fake_swipe_repository.dart';
+
+void main() {
+  final session = Session(
+    accessToken: 'token',
+    tokenType: 'bearer',
+    user: const User(
+      id: 'user-1',
+      appMetadata: {},
+      userMetadata: {},
+      aud: 'authenticated',
+      createdAt: '2026-11-09T00:00:00Z',
+    ),
+  );
+  final soon = DateTime.now().toUtc().add(const Duration(days: 2));
+  runApp(
+    ProviderScope(
+      overrides: [
+        authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        profileRepositoryProvider.overrideWithValue(
+          FakeProfileRepository(
+            profile: const Profile(id: 'user-1', username: 'budi', displayName: 'Budi Santoso'),
+          ),
+        ),
+        swipeRepositoryProvider.overrideWithValue(
+          FakeSwipeRepository(
+            batches: [
+              [candidate('c1', name: 'Ana')],
+            ],
+          ),
+        ),
+        chatRepositoryProvider.overrideWithValue(
+          FakeChatRepository(
+            conversations: [
+              Conversation(otherId: 'u1', username: 'rani', displayName: 'Rani', matchedAt: DateTime.now().toUtc()),
+            ],
+          ),
+        ),
+        chatStoreProvider.overrideWithValue(MemoryChatStore()),
+        openPlayRepositoryProvider.overrideWithValue(
+          FakeOpenPlayRepository(
+            games: [
+              game(
+                'g1',
+                hostId: 'user-1',
+                title: 'Morning Basketball Session',
+                sportSlug: 'basketball',
+                sportName: 'Basketball',
+                joined: true,
+                players: 4,
+                maxPlayers: 10,
+                startsAt: soon,
+              ).copyWith(),
+              game(
+                'g2',
+                title: 'Sunday Badminton Doubles',
+                players: 2,
+                maxPlayers: 6,
+                startsAt: soon.add(const Duration(days: 1)),
+              ),
+            ],
+          ),
+        ),
+        gameChatRepositoryProvider.overrideWithValue(FakeGameChatRepository()),
+        pushServiceProvider.overrideWithValue(FakePushService()),
+        deviceRepositoryProvider.overrideWithValue(FakeDeviceRepository()),
+        sessionProvider.overrideWith((ref) => Stream.value(const bool.fromEnvironment('SIGNED_OUT') ? null : session)),
+      ],
+      child: const SportifyApp(),
+    ),
+  );
+}

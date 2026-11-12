@@ -3,8 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/responsive.dart';
-import '../../../core/theme.dart';
+import '../../../core/snack.dart';
 import '../../chat/state/chat_controller.dart';
 import '../../chat/state/chat_providers.dart';
 import '../../chat/ui/chat_tab.dart';
@@ -16,12 +15,14 @@ import '../../open_play/ui/game_chat_page.dart';
 import '../../open_play/ui/open_play_tab.dart';
 import '../../push/data/push_service.dart';
 import '../../push/state/push_registrar.dart';
+import '../../profile/state/profile_providers.dart';
 import '../../profile/ui/profile_tab.dart';
 import '../../swipe/ui/swipe_page.dart';
 import '../state/home_tab.dart';
+import 'floating_nav.dart';
 
-/// The app once signed in and onboarded: five places, under a bottom bar on a phone and beside the content on
-/// anything wider.
+/// The app once signed in and onboarded: the dashboard, swipe and profile under a floating bar, with Open Play
+/// and Chat one tap away from the dashboard.
 class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
@@ -70,77 +71,47 @@ class _HomePageState extends ConsumerState<HomePage> {
     });
 
     final tab = ref.watch(homeTabProvider);
-    void select(AppTab t) => ref.read(homeTabProvider.notifier).select(t);
+    final name = ref.watch(myProfileProvider.select((p) => p.value?.displayName)) ?? '';
 
-    // IndexedStack keeps every tab alive, so the swipe deck is not reloaded when you come back to it.
-    final body = IndexedStack(
-      index: tab.index,
-      children: [for (final t in AppTab.values) _Page(tab: t)],
-    );
-
-    final window = context.windowClass;
-    if (window == WindowClass.compact) {
-      final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-      final tight = MediaQuery.sizeOf(context).width < 360 || scale > 1.3;
-      return Scaffold(
-        body: body,
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: tab.index,
-          // Five labels do not fit a narrow screen or large text: only the chosen one is named.
-          labelBehavior: tight ? NavigationDestinationLabelBehavior.onlyShowSelected : null,
-          onDestinationSelected: (i) => select(AppTab.values[i]),
-          destinations: [
-            for (final d in _destinations)
-              NavigationDestination(icon: Icon(d.icon), selectedIcon: Icon(d.selectedIcon), label: d.label),
-          ],
-        ),
-      );
+    // Open Play and Chat are reached from the dashboard, so the bar keeps Dashboard lit while they show.
+    final selected = switch (tab) {
+      AppTab.swipe => NavItem.swipe,
+      AppTab.profile => NavItem.profile,
+      _ => NavItem.dashboard,
+    };
+    void select(NavItem item) {
+      switch (item) {
+        case NavItem.aiTrainer:
+          showNotice(context, 'AI Trainer segera hadir.');
+        case NavItem.socials:
+          showNotice(context, 'Socials segera hadir.');
+        case NavItem.swipe:
+          ref.read(homeTabProvider.notifier).select(AppTab.swipe);
+        case NavItem.dashboard:
+          ref.read(homeTabProvider.notifier).select(AppTab.home);
+        case NavItem.profile:
+          ref.read(homeTabProvider.notifier).select(AppTab.profile);
+      }
     }
 
-    // A tablet, or a phone on its side: the bar moves to the edge, where thumbs rest and the screen is wide.
+    // IndexedStack keeps every tab alive, so the swipe deck is not reloaded when you come back to it.
     return Scaffold(
-      body: SafeArea(
-        child: Row(
-          children: [
-            NavigationRail(
-              selectedIndex: tab.index,
-              extended: window == WindowClass.expanded,
-              labelType: window == WindowClass.expanded ? NavigationRailLabelType.none : NavigationRailLabelType.all,
-              onDestinationSelected: (i) => select(AppTab.values[i]),
-              leading: const Padding(
-                padding: EdgeInsets.only(top: 12, bottom: 16),
-                child: Text(
-                  'Sportify',
-                  style: TextStyle(color: SportifyColors.darkGreen, fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-              ),
-              destinations: [
-                for (final d in _destinations)
-                  NavigationRailDestination(
-                    icon: Icon(d.icon),
-                    selectedIcon: Icon(d.selectedIcon),
-                    label: Text(d.label),
-                  ),
-              ],
-            ),
-            const VerticalDivider(width: 1),
-            Expanded(child: body),
-          ],
-        ),
+      body: Stack(
+        children: [
+          IndexedStack(
+            index: tab.index,
+            children: [for (final t in AppTab.values) _Page(tab: t)],
+          ),
+          FloatingNav(
+            selected: selected,
+            onSelect: select,
+            initial: name.trim().isEmpty ? '?' : name.trim().characters.first.toUpperCase(),
+          ),
+        ],
       ),
     );
   }
 }
-
-typedef _Destination = ({IconData icon, IconData selectedIcon, String label});
-
-const _destinations = <_Destination>[
-  (icon: Icons.home_outlined, selectedIcon: Icons.home, label: 'Home'),
-  (icon: Icons.style_outlined, selectedIcon: Icons.style, label: 'Swipe'),
-  (icon: Icons.event_outlined, selectedIcon: Icons.event, label: 'Open Play'),
-  (icon: Icons.chat_bubble_outline, selectedIcon: Icons.chat_bubble, label: 'Chat'),
-  (icon: Icons.person_outline, selectedIcon: Icons.person, label: 'Profile'),
-];
 
 /// One tab, as wide as it is comfortable: on a tablet a swipe card or a chat list does not stretch across
 /// the whole window. The dashboard sets its own width, because its header runs edge to edge.
@@ -166,11 +137,15 @@ class _Page extends StatelessWidget {
       AppTab.profile => 680.0,
     };
     if (width == null) return page;
-    return Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: width),
-        child: page,
+    // Stops above the floating bar.
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 100),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: width),
+          child: page,
+        ),
       ),
     );
   }

@@ -1,31 +1,31 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show OverflowBoxFit;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/responsive.dart';
-import '../../../core/sport_icon.dart';
-import '../../../core/theme.dart';
-import '../../chat/data/chat_models.dart';
+import '../../../core/snack.dart';
+import '../../auth/state/auth_providers.dart';
 import '../../chat/state/chat_controller.dart';
-import '../../chat/ui/conversation_page.dart';
 import '../../home/state/home_tab.dart';
 import '../../open_play/data/open_play.dart';
 import '../../open_play/state/open_play_controller.dart';
-import '../../open_play/ui/create_open_play_page.dart';
 import '../../open_play/ui/open_play_detail_page.dart';
 import '../../profile/data/models.dart';
 import '../../profile/state/profile_providers.dart';
 import '../data/dashboard_logic.dart';
 import '../state/dashboard_providers.dart';
-import 'skeleton.dart';
 
-// The navy of the cards, as in the Open Play list.
-const _card = Color(0xFF0D2A4A);
-const _cream = SportifyColors.cream;
+// The dashboard's own palette: navy page, cream cards, lime for small actions.
+const _navy = Color(0xFF001F3E);
+const _cream = Color(0xFFF6F8EC);
+const _lime = Color(0xFFDBE64C);
+const _green = Color(0xFF74C465);
+const _darkGreen = Color(0xFF00804C);
+const _blue = Color(0xFF1E4990);
 
-/// The landing screen: a greeting, the two things people come to do, the next game, games worth joining,
-/// and the people they matched with. Built for a thumb on a phone (every control is at least 48 points,
-/// text can grow, nothing is a fixed height that clips), and it spreads into a grid on a tablet.
+/// The landing screen: a greeting, the two ways in (open play, venues), and games to join.
+/// Sizes follow the design in points. Text is held to 130% so cards of a fixed height keep their shape.
 class DashboardTab extends ConsumerWidget {
   const DashboardTab({super.key});
 
@@ -39,45 +39,45 @@ class DashboardTab extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final media = MediaQuery.of(context);
     final now = ref.watch(nowProvider).value ?? DateTime.now();
-    final profile = ref.watch(myProfileProvider).value;
-    final width = MediaQuery.sizeOf(context).width;
-    final side = width >= 600 ? 28.0 : 20.0;
+    final name = ref.watch(myProfileProvider.select((p) => p.value?.displayName)) ?? '';
+    final hasChats = ref.watch(conversationsProvider.select((c) => c.value?.isNotEmpty ?? false));
 
-    Widget section(int order, Widget child) => FadeSlideIn(
-      delay: Duration(milliseconds: 70 * order),
-      child: child,
-    );
-
-    return RefreshIndicator(
-      onRefresh: () => _refresh(ref),
-      child: ListView(
-        // Pulling down works even when everything fits on the screen.
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.zero,
-        children: [
-          _Hero(name: profile == null ? '' : profile.displayName, now: now),
-          Center(
+    return MediaQuery(
+      data: media.copyWith(textScaler: media.textScaler.clamp(maxScaleFactor: 1.3)),
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: ColoredBox(
+          color: _navy,
+          child: Align(
+            alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: contentMaxWidth),
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(side, 20, side, 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: RefreshIndicator(
+                onRefresh: () => _refresh(ref),
+                color: _darkGreen,
+                child: ListView(
+                  // Pulling down works even when everything fits on the screen.
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: EdgeInsets.zero,
                   children: [
-                    section(0, const _QuickActions()),
-                    const SizedBox(height: 28),
-                    section(1, _UpNext(now: now)),
-                    const SizedBox(height: 28),
-                    section(2, _Recommended(now: now, side: side)),
-                    const SizedBox(height: 28),
-                    section(3, _Matches(side: side)),
+                    _Header(name: name, unread: hasChats),
+                    const _Features(),
+                    _SectionHeader(
+                      'Rekomendasi Untukmu',
+                      actionKey: const Key('dash-see-all-games'),
+                      onAction: () => ref.read(homeTabProvider.notifier).select(AppTab.openPlay),
+                    ),
+                    _Recommended(now: now),
+                    // Room under the floating bar.
+                    const SizedBox(height: 110),
                   ],
                 ),
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -87,175 +87,120 @@ class DashboardTab extends ConsumerWidget {
 // Header
 // ---------------------------------------------------------------------------------------------------------------
 
-class _Hero extends ConsumerWidget {
-  const _Hero({required this.name, required this.now});
+class _Header extends ConsumerWidget {
+  const _Header({required this.name, required this.unread});
 
   final String name;
-  final DateTime now;
+  final bool unread;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final top = MediaQuery.paddingOf(context).top;
-    final side = MediaQuery.sizeOf(context).width >= 600 ? 28.0 : 20.0;
-    return Container(
-      padding: EdgeInsets.fromLTRB(side, top + 18, side, 26),
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [SportifyColors.navy, SportifyColors.blue],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-      ),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: contentMaxWidth),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        'Hi, ${firstName(name)} 👋',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: _cream, fontSize: 26, fontWeight: FontWeight.w800, height: 1.15),
-                      ),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, math.max(top - 4, 40), 20, 20),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Hi, ${firstName(name)} \u{1F44B}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: _cream,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                      letterSpacing: -0.3,
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      greetingLine(now),
-                      style: TextStyle(color: _cream.withValues(alpha: 0.78), fontSize: 15, height: 1.3),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              // A tap target of 48 points, as accessibility guidelines ask.
-              Material(
-                color: _cream.withValues(alpha: 0.14),
-                shape: const CircleBorder(),
-                child: IconButton(
-                  key: const Key('dash-chat'),
-                  tooltip: 'Open chats',
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  onPressed: () => ref.read(homeTabProvider.notifier).select(AppTab.chat),
-                  icon: const Icon(Icons.chat_bubble_outline, color: _cream),
+                const SizedBox(height: 3),
+                Text(
+                  'Siap bergerak hari ini?',
+                  style: TextStyle(color: _cream.withValues(alpha: 0.5), fontSize: 13, fontWeight: FontWeight.w500),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Row(
+              children: [
+                _RoundButton(
+                  key: const Key('dash-chat'),
+                  tooltip: 'Chat',
+                  icon: Icons.chat_bubble_outline,
+                  dot: unread,
+                  onTap: () => ref.read(homeTabProvider.notifier).select(AppTab.chat),
+                ),
+                const SizedBox(width: 8),
+                _RoundButton(
+                  key: const Key('dash-bell'),
+                  tooltip: 'Notifikasi',
+                  icon: Icons.notifications_none,
+                  onTap: () => showNotice(context, 'Belum ada notifikasi.'),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// The two things people come to do
-// ---------------------------------------------------------------------------------------------------------------
+class _RoundButton extends StatelessWidget {
+  const _RoundButton({super.key, required this.tooltip, required this.icon, required this.onTap, this.dot = false});
 
-class _QuickActions extends ConsumerWidget {
-  const _QuickActions();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    void go(AppTab tab) => ref.read(homeTabProvider.notifier).select(tab);
-    final find = _QuickCard(
-      key: const Key('dash-find-game'),
-      icon: Icons.event_available,
-      title: 'Find a game',
-      subtitle: 'Join one now',
-      colors: const [SportifyColors.darkGreen, Color(0xFF0B5B3F)],
-      onTap: () => go(AppTab.openPlay),
-    );
-    final partner = _QuickCard(
-      key: const Key('dash-find-partner'),
-      icon: Icons.style,
-      title: 'Find a partner',
-      subtitle: 'Swipe to match',
-      colors: const [SportifyColors.blue, SportifyColors.navy],
-      onTap: () => go(AppTab.swipe),
-    );
-
-    // Side by side when there is room, stacked when the screen is narrow or the text is large.
-    return LayoutBuilder(
-      builder: (context, box) {
-        final stacked = box.maxWidth < 330 || MediaQuery.textScalerOf(context).scale(16) > 22;
-        return stacked
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [find, const SizedBox(height: 12), partner],
-              )
-            // IntrinsicHeight: both cards take the height of the taller one, inside a scrolling column.
-            : IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(child: find),
-                    const SizedBox(width: 12),
-                    Expanded(child: partner),
-                  ],
-                ),
-              );
-      },
-    );
-  }
-}
-
-class _QuickCard extends StatelessWidget {
-  const _QuickCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.colors,
-    required this.onTap,
-  });
-
+  final String tooltip;
   final IconData icon;
-  final String title;
-  final String subtitle;
-  final List<Color> colors;
   final VoidCallback onTap;
+  final bool dot;
 
   @override
   Widget build(BuildContext context) {
-    final shape = BorderRadius.circular(22);
-    // The shadow belongs to the rounded box itself; on the ink layer it would be drawn as a rectangle.
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-        borderRadius: shape,
-        boxShadow: [BoxShadow(color: colors.last.withValues(alpha: 0.28), blurRadius: 16, offset: const Offset(0, 6))],
-      ),
+    final shape = BorderRadius.circular(12);
+    return Semantics(
+      button: true,
+      label: tooltip,
+      excludeSemantics: true,
       child: Material(
-        color: Colors.transparent,
-        borderRadius: shape,
+        color: _cream.withValues(alpha: 0.07),
+        shape: RoundedRectangleBorder(
+          borderRadius: shape,
+          side: BorderSide(color: _cream.withValues(alpha: 0.12)),
+        ),
         child: InkWell(
           onTap: onTap,
           borderRadius: shape,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Stack(
+              alignment: Alignment.center,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: _cream.withValues(alpha: 0.16), shape: BoxShape.circle),
-                  child: Icon(icon, color: _cream, size: 22),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  title,
-                  style: const TextStyle(color: _cream, fontSize: 17, fontWeight: FontWeight.w800, height: 1.2),
-                ),
-                const SizedBox(height: 2),
-                Text(subtitle, style: TextStyle(color: _cream.withValues(alpha: 0.78), fontSize: 13)),
+                Icon(icon, size: 18, color: _cream),
+                if (dot)
+                  Positioned(
+                    top: 8,
+                    right: 9,
+                    child: Container(
+                      key: const Key('dash-chat-dot'),
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEF4444),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: _navy, width: 1.5),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -266,7 +211,156 @@ class _QuickCard extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Sections
+// The two ways in
+// ---------------------------------------------------------------------------------------------------------------
+
+class _Features extends ConsumerWidget {
+  const _Features();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 26),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 5,
+            child: _FeatureCard(
+              key: const Key('dash-find-game'),
+              image: 'assets/images/dashboard/openplay.png',
+              base: const Color(0xFF002A14),
+              fade: const [Color(0x00001F3E), Color(0x00001F3E), Color(0xE6001400)],
+              pill: 'Open Play',
+              pillColor: _green,
+              title: 'Cari Sesi\nTerbuka',
+              subtitle: 'Gabung sekarang',
+              onTap: () => ref.read(homeTabProvider.notifier).select(AppTab.openPlay),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            flex: 6,
+            child: _FeatureCard(
+              key: const Key('dash-venues'),
+              image: 'assets/images/dashboard/venue.png',
+              base: const Color(0xFF001232),
+              fade: const [Color(0x00001F3E), Color(0x00001F3E), Color(0xED000A32)],
+              pill: 'Venue Booking',
+              pillColor: _lime,
+              title: 'Pesan\nLapangan',
+              subtitle: 'Venue terbaik',
+              onTap: () => showNotice(context, 'Pesan lapangan segera hadir.'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FeatureCard extends StatelessWidget {
+  const _FeatureCard({
+    super.key,
+    required this.image,
+    required this.base,
+    required this.fade,
+    required this.pill,
+    required this.pillColor,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final String image;
+  final Color base;
+  final List<Color> fade;
+  final String pill;
+  final Color pillColor;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: '${title.replaceAll('\n', ' ')}. $subtitle',
+      excludeSemantics: true,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: SizedBox(
+          height: 172,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(color: base),
+              Image.asset(image, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox.shrink()),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: fade,
+                    stops: const [0, 0.25, 1],
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 12,
+                left: 12,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(color: pillColor, borderRadius: BorderRadius.circular(6)),
+                  child: Text(
+                    pill.toUpperCase(),
+                    style: const TextStyle(color: _navy, fontSize: 9, fontWeight: FontWeight.w600, letterSpacing: 0.8),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(13, 12, 13, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          color: _cream,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          height: 1.15,
+                          letterSpacing: -0.2,
+                          shadows: [Shadow(color: Color(0x80000000), blurRadius: 6, offset: Offset(0, 1))],
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(color: _lime, fontSize: 10.5, fontWeight: FontWeight.w600, height: 1.35),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(onTap: onTap),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Recommendations
 // ---------------------------------------------------------------------------------------------------------------
 
 class _SectionHeader extends StatelessWidget {
@@ -279,550 +373,419 @@ class _SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
       child: Row(
         children: [
           Expanded(
             child: Semantics(
               header: true,
-              child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              child: Text(
+                title,
+                style: const TextStyle(color: _cream, fontSize: 16, fontWeight: FontWeight.w700, letterSpacing: -0.2),
+              ),
             ),
           ),
           if (onAction != null)
-            TextButton(
+            InkWell(
               key: actionKey,
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: onAction,
-              child: const Text('See all'),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-/// A calm box for "nothing here yet", with one thing to do about it.
-class _EmptyBox extends StatelessWidget {
-  const _EmptyBox({required this.icon, required this.title, required this.action});
-
-  final IconData icon;
-  final String title;
-  final Widget action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: theme.colorScheme.onSurface.withValues(alpha: 0.14)),
-      ),
-      child: Wrap(
-        spacing: 14,
-        runSpacing: 10,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Icon(icon, size: 28, color: theme.colorScheme.primary),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 140),
-            child: Text(title, style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-          ),
-          action,
-        ],
-      ),
-    );
-  }
-}
-
-// --- Up next ------------------------------------------------------------------------------------------------
-
-class _UpNext extends ConsumerWidget {
-  const _UpNext({required this.now});
-
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final games = ref.watch(openPlayControllerProvider.select((s) => s.games));
-    final loading = ref.watch(openPlayControllerProvider.select((s) => s.loading && s.games.isEmpty));
-    final next = nextGame(games, now);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionHeader('Up next'),
-        if (loading)
-          const Skeleton(height: 118, radius: 22)
-        else if (next == null)
-          _EmptyBox(
-            icon: Icons.event_busy_outlined,
-            title: 'No games coming up yet',
-            action: FilledButton.tonal(
-              key: const Key('dash-next-empty-action'),
-              onPressed: () => ref.read(homeTabProvider.notifier).select(AppTab.openPlay),
-              child: const Text('Find a game'),
-            ),
-          )
-        else
-          _NextGameCard(game: next, now: now),
-      ],
-    );
-  }
-}
-
-class _NextGameCard extends StatelessWidget {
-  const _NextGameCard({required this.game, required this.now});
-
-  final OpenPlay game;
-  final DateTime now;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: _card,
-      borderRadius: BorderRadius.circular(22),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: const Key('dash-next-game'),
-        onTap: () =>
-            Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => OpenPlayDetailPage(gameId: game.id))),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Row(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(color: SportifyColors.blue, borderRadius: BorderRadius.circular(16)),
-                child: Icon(sportIcon(game.sportSlug), color: _cream, size: 28),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      startsIn(game.startsAt.toLocal(), now),
-                      style: const TextStyle(color: SportifyColors.lime, fontWeight: FontWeight.w800, fontSize: 13),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      game.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: _cream, fontSize: 18, fontWeight: FontWeight.w800, height: 1.2),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${game.venueName} · ${game.players}/${game.maxPlayers} players',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: _cream.withValues(alpha: 0.72), fontSize: 13),
-                    ),
-                  ],
+              onTap: onAction,
+              child: const Padding(
+                // A taller tap area than the 12 point text, without moving it.
+                padding: EdgeInsets.symmetric(vertical: 12),
+                child: Text(
+                  'Lihat semua →',
+                  style: TextStyle(color: _lime, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.2),
                 ),
               ),
-              Icon(Icons.chevron_right, color: _cream.withValues(alpha: 0.6)),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
     );
   }
 }
 
-// --- Recommended -------------------------------------------------------------------------------------------
-
 class _Recommended extends ConsumerWidget {
-  const _Recommended({required this.now, required this.side});
+  const _Recommended({required this.now});
 
   final DateTime now;
-  final double side;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(openPlayControllerProvider);
+    final me = ref.watch(currentUserIdProvider);
     final mySports = <String>{for (final s in ref.watch(mySportsProvider).value ?? const <SportPick>[]) s.slug};
     final picks = recommended(state.games, mySports, now);
-    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-    final width = MediaQuery.sizeOf(context).width;
 
-    final Widget body;
+    Widget note(String text, {Widget? action}) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        children: [
+          Text(text, style: TextStyle(color: _cream.withValues(alpha: 0.45), fontSize: 13)),
+          ?action,
+        ],
+      ),
+    );
+
     if (state.loading && state.games.isEmpty) {
-      body = _layout(context, scale, width, [for (var i = 0; i < 3; i++) const _RecSkeleton()]);
-    } else if (state.error != null && state.games.isEmpty) {
-      body = _EmptyBox(
-        icon: Icons.cloud_off_outlined,
-        title: 'Could not load games.',
-        action: FilledButton.tonal(
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Container(
+          height: 186,
+          decoration: BoxDecoration(color: _cream.withValues(alpha: 0.08), borderRadius: BorderRadius.circular(18)),
+        ),
+      );
+    }
+    if (state.error != null && state.games.isEmpty) {
+      return note(
+        'Tidak bisa memuat sesi.',
+        action: TextButton(
           key: const Key('dash-games-retry'),
           onPressed: ref.read(openPlayControllerProvider.notifier).reload,
-          child: const Text('Try again'),
+          style: TextButton.styleFrom(foregroundColor: _lime),
+          child: const Text('Coba lagi'),
         ),
       );
-    } else if (picks.isEmpty) {
-      body = _EmptyBox(
-        icon: Icons.sports_outlined,
-        title: 'No games to join right now',
-        action: FilledButton.tonal(
-          key: const Key('dash-host-game'),
-          onPressed: () =>
-              Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const CreateOpenPlayPage())),
-          child: const Text('Host a game'),
-        ),
-      );
-    } else {
-      // In the sideways row the cards share one height; in a grid or a column each keeps its own.
-      final inRow = width < 600 && scale <= 1.3;
-      body = _layout(context, scale, width, [
-        for (final g in picks)
-          _RecCard(
-            game: g,
-            now: now,
-            stretched: inRow,
-            onJoin: () => ref.read(openPlayControllerProvider.notifier).join(g.id),
-          ),
-      ]);
     }
+    if (picks.isEmpty) return note('Belum ada sesi terbuka di kotamu.');
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final width = MediaQuery.sizeOf(context).width.clamp(0, 560).toDouble();
+    final cardWidth = (width - 80).clamp(240, 338).toDouble();
+    return Stack(
       children: [
-        _SectionHeader(
-          'Recommended for you',
-          actionKey: const Key('dash-see-all-games'),
-          onAction: () => ref.read(homeTabProvider.notifier).select(AppTab.openPlay),
-        ),
-        body,
-      ],
-    );
-  }
-
-  /// A swipeable row on a phone, where thumbs scroll sideways. A grid on a tablet, where a row would leave
-  /// most of the screen empty, and a plain column when the text is large, because cards of a fixed height
-  /// would clip it.
-  Widget _layout(BuildContext context, double scale, double width, List<Widget> cards) {
-    final inner = width - 2 * side;
-    final grid = width >= 600;
-    final column = scale > 1.3;
-
-    if (grid || column) {
-      final columns = column ? 1 : columnsFor(inner, minTile: 300);
-      const gap = 12.0;
-      final tile = (inner - gap * (columns - 1)) / columns;
-      return Wrap(
-        spacing: gap,
-        runSpacing: gap,
-        children: [for (final c in cards) SizedBox(width: tile, child: c)],
-      );
-    }
-
-    return _Carousel(
-      side: side,
-      itemWidth: (width * 0.8).clamp(240, 320).toDouble(),
-      gap: 12,
-      children: [for (final c in cards) c],
-    );
-  }
-}
-
-/// A row that scrolls sideways and runs to the screen edges, while the rest of the page keeps its margins,
-/// so the next card peeks in and says there is more. Every item is as tall as the tallest, whatever the
-/// text size, so nothing is clipped and no height has to be guessed.
-class _Carousel extends StatelessWidget {
-  const _Carousel({required this.side, required this.children, required this.gap, this.itemWidth});
-
-  final double side;
-  final List<Widget> children;
-  final double gap;
-  final double? itemWidth;
-
-  @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.sizeOf(context).width;
-    return OverflowBox(
-      fit: OverflowBoxFit.deferToChild,
-      minWidth: width,
-      maxWidth: width,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: EdgeInsets.symmetric(horizontal: side),
-        child: IntrinsicHeight(
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(20, 0, 0, 4),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (var i = 0; i < children.length; i++) ...[
-                if (i > 0) SizedBox(width: gap),
-                itemWidth == null ? children[i] : SizedBox(width: itemWidth, child: children[i]),
+              for (final g in picks) ...[
+                SizedBox(
+                  width: cardWidth,
+                  child: _RecCard(
+                    game: g,
+                    mine: g.hostId == me,
+                    onJoin: () => ref.read(openPlayControllerProvider.notifier).join(g.id),
+                  ),
+                ),
+                const SizedBox(width: 12),
               ],
+              // Clearance so the fade does not cover the last card.
+              const SizedBox(width: 40),
             ],
           ),
         ),
-      ),
+        // The fade at the right edge says there is more.
+        Positioned(
+          top: 0,
+          right: 0,
+          bottom: 0,
+          width: 52,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerRight,
+                  end: Alignment.centerLeft,
+                  colors: [_navy, _navy.withValues(alpha: 0)],
+                  stops: const [0.2, 1],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
 
 class _RecCard extends StatelessWidget {
-  const _RecCard({required this.game, required this.now, required this.onJoin, this.stretched = false});
+  const _RecCard({required this.game, required this.mine, required this.onJoin});
 
   final OpenPlay game;
-  final DateTime now;
+  final bool mine;
   final VoidCallback onJoin;
 
-  /// In a row of cards each is as tall as the tallest: the details stay on top, the join row sits at the bottom.
-  final bool stretched;
-
   @override
   Widget build(BuildContext context) {
-    final timeLabel = Text(
-      startsIn(game.startsAt.toLocal(), now),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.end,
-      style: const TextStyle(color: SportifyColors.lime, fontWeight: FontWeight.w800, fontSize: 12),
-    );
-    final details = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(color: SportifyColors.blue, borderRadius: BorderRadius.circular(12)),
-              child: Icon(sportIcon(game.sportSlug), color: _cream, size: 18),
+    final avatars = game.players.clamp(1, 3);
+    final extra = game.players - 3;
+    final full = game.isFull;
+
+    Widget meta(IconData icon, Color color, String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 5),
+      child: Row(
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: _navy.withValues(alpha: 0.62), fontSize: 11.5, fontWeight: FontWeight.w500),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                game.sportName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: _cream.withValues(alpha: 0.85), fontWeight: FontWeight.w700, fontSize: 13),
-              ),
-            ),
-            // In a sideways row the time sits at the right, capped so a long date never takes the row from
-            // the sport. In a column (large text, tablets) there is room, so it goes under the sport instead.
-            if (stretched) ...[
-              const SizedBox(width: 8),
-              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 124), child: timeLabel),
-            ],
-          ],
-        ),
-        if (!stretched) Padding(padding: const EdgeInsets.only(top: 8), child: timeLabel),
-        const SizedBox(height: 12),
-        Text(
-          game.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: _cream, fontSize: 17, fontWeight: FontWeight.w800, height: 1.2),
-        ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Icon(Icons.location_on, size: 14, color: _cream.withValues(alpha: 0.6)),
-            const SizedBox(width: 4),
-            Expanded(
-              child: Text(
-                game.venueName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: _cream.withValues(alpha: 0.75), fontSize: 13),
-              ),
-            ),
-          ],
-        ),
-      ],
+          ),
+        ],
+      ),
     );
 
-    final join = Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${game.players}/${game.maxPlayers} players',
-                style: TextStyle(color: _cream.withValues(alpha: 0.85), fontSize: 12, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: game.players / game.maxPlayers,
-                  minHeight: 6,
-                  backgroundColor: _cream.withValues(alpha: 0.14),
-                  color: SportifyColors.green,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 14),
-        FilledButton(
-          key: Key('rec-join-${game.id}'),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(72, 44),
-            backgroundColor: SportifyColors.darkGreen,
-            foregroundColor: _cream,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-          onPressed: onJoin,
-          child: const Text('Join'),
-        ),
-      ],
-    );
-
-    return Material(
+    return Container(
       key: Key('rec-${game.id}'),
-      color: _card,
-      borderRadius: BorderRadius.circular(22),
+      decoration: BoxDecoration(
+        color: _cream,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [BoxShadow(color: _navy.withValues(alpha: 0.22), blurRadius: 24, offset: const Offset(0, 6))],
+      ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () =>
-            Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => OpenPlayDetailPage(gameId: game.id))),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: stretched ? MainAxisSize.max : MainAxisSize.min,
-            mainAxisAlignment: stretched ? MainAxisAlignment.spaceBetween : MainAxisAlignment.start,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [details, const SizedBox(height: 14), join],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RecSkeleton extends StatelessWidget {
-  const _RecSkeleton();
-
-  @override
-  Widget build(BuildContext context) => const Skeleton(height: 190, radius: 22);
-}
-
-// --- Matches ------------------------------------------------------------------------------------------------
-
-class _Matches extends ConsumerWidget {
-  const _Matches({required this.side});
-
-  final double side;
-
-  Future<void> _open(BuildContext context, WidgetRef ref, Conversation c) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => ConversationPage(otherId: c.otherId, name: c.displayName),
-      ),
-    );
-    ref.invalidate(conversationsProvider);
-  }
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final chats = ref.watch(conversationsProvider);
-    final theme = Theme.of(context);
-
-    final Widget body = chats.when(
-      loading: () => SizedBox(
-        height: 96,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          physics: const NeverScrollableScrollPhysics(),
-          children: [
-            for (var i = 0; i < 5; i++)
-              const Padding(padding: EdgeInsets.only(right: 14), child: Skeleton(width: 64, height: 64, radius: 32)),
-          ],
-        ),
-      ),
-      error: (_, _) => _EmptyBox(
-        icon: Icons.cloud_off_outlined,
-        title: 'Could not load your matches.',
-        action: TextButton(
-          key: const Key('dash-matches-retry'),
-          onPressed: () => ref.invalidate(conversationsProvider),
-          child: const Text('Try again'),
-        ),
-      ),
-      data: (list) => list.isEmpty
-          ? _EmptyBox(
-              icon: Icons.favorite_border,
-              title: 'No matches yet',
-              action: FilledButton.tonal(
-                key: const Key('dash-find-people'),
-                onPressed: () => ref.read(homeTabProvider.notifier).select(AppTab.swipe),
-                child: const Text('Find people'),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () =>
+              Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => OpenPlayDetailPage(gameId: game.id))),
+          child: Stack(
+            children: [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 10, 0),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 108),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  game.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: _navy,
+                                    fontSize: 19,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.2,
+                                    letterSpacing: -0.4,
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  game.sportName.toUpperCase(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: _blue,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 0.3,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                meta(Icons.calendar_today_outlined, _blue, formatEvent(game.startsAt.toLocal())),
+                                meta(Icons.location_on, _darkGreen, game.venueName),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Image.asset(
+                            'assets/images/illustrations/ill1.png',
+                            width: 90,
+                            height: 108,
+                            fit: BoxFit.contain,
+                            alignment: Alignment.bottomCenter,
+                            excludeFromSemantics: true,
+                            errorBuilder: (_, _, _) => const SizedBox(width: 90),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Container(
+                    margin: const EdgeInsets.only(top: 6),
+                    padding: const EdgeInsets.fromLTRB(16, 9, 14, 13),
+                    decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: _navy.withValues(alpha: 0.10))),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        // Shrinks as a whole on a narrow card rather than overflowing.
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Row(
+                              children: [
+                                _Avatars(gameId: game.id, count: avatars, extra: extra),
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 12),
+                                  child: Text(
+                                    '${game.players}/${game.maxPlayers}',
+                                    style: const TextStyle(color: _blue, fontSize: 13, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        _CardAction(game: game, mine: mine, onJoin: onJoin),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            )
-          : _Carousel(
-              side: side,
-              gap: 10,
-              children: [for (final c in list) _MatchAvatar(chat: c, onTap: () => _open(context, ref, c))],
-            ),
-    );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _SectionHeader(
-          'Your matches',
-          actionKey: const Key('dash-see-all-matches'),
-          onAction: () => ref.read(homeTabProvider.notifier).select(AppTab.chat),
-        ),
-        DefaultTextStyle(style: theme.textTheme.bodyMedium!, child: body),
-      ],
-    );
-  }
-}
-
-class _MatchAvatar extends StatelessWidget {
-  const _MatchAvatar({required this.chat, required this.onTap});
-
-  final Conversation chat;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Chat with ${chat.displayName}',
-      child: InkWell(
-        key: Key('match-${chat.otherId}'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: SizedBox(
-          width: 76,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Column(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(2.5),
-                  decoration: const BoxDecoration(shape: BoxShape.circle, color: SportifyColors.lime),
-                  child: CircleAvatar(
-                    radius: 29,
-                    backgroundColor: SportifyColors.navy,
-                    child: Text(
-                      chat.displayName.characters.first.toUpperCase(),
-                      style: const TextStyle(color: _cream, fontWeight: FontWeight.w800, fontSize: 22),
+              Positioned(
+                top: 14,
+                right: 13,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: full ? _blue : _green, borderRadius: BorderRadius.circular(20)),
+                  child: Text(
+                    full ? 'FULL' : 'OPEN',
+                    style: TextStyle(
+                      color: full ? _cream : _navy,
+                      fontSize: 9,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
                     ),
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  chat.displayName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
+  }
+}
+
+/// Overlapping round photos and a "+N" bubble. They are sample photos, not the players' own.
+class _Avatars extends StatelessWidget {
+  const _Avatars({required this.gameId, required this.count, required this.extra});
+
+  final String gameId;
+  final int count;
+  final int extra;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget disc(Widget child) => Container(
+      width: 28,
+      height: 28,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: _cream, width: 2),
+      ),
+      child: ClipOval(child: child),
+    );
+
+    return ExcludeSemantics(
+      child: Row(
+        children: [
+          // Each photo is 28 wide but takes 19: the next one overlaps it by 9.
+          SizedBox(
+            width: count * 19 + 9,
+            height: 28,
+            child: Stack(
+              children: [
+                for (var i = 0; i < count; i++)
+                  Positioned(
+                    left: i * 19.0,
+                    child: disc(
+                      Image.asset(
+                        'assets/images/avatars/${sampleAvatar(gameId, i)}.jpg',
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const ColoredBox(color: _blue),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          if (extra > 0)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: disc(
+                ColoredBox(
+                  color: _navy.withValues(alpha: 0.10),
+                  child: Center(
+                    child: Text(
+                      '+$extra',
+                      style: const TextStyle(color: _blue, fontSize: 9, fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Manage for my own game, Joined for one I am in, Join for the rest.
+class _CardAction extends StatelessWidget {
+  const _CardAction({required this.game, required this.mine, required this.onJoin});
+
+  final OpenPlay game;
+  final bool mine;
+  final VoidCallback onJoin;
+
+  @override
+  Widget build(BuildContext context) {
+    const text = TextStyle(fontSize: 13, fontWeight: FontWeight.w700, letterSpacing: 0.3);
+    final (String label, Decoration deco, Color fg, EdgeInsets pad) = mine
+        ? (
+            'Manage',
+            BoxDecoration(
+              color: _blue,
+              borderRadius: BorderRadius.circular(999),
+              boxShadow: [BoxShadow(color: _blue.withValues(alpha: 0.30), blurRadius: 12, offset: const Offset(0, 4))],
+            ),
+            _cream,
+            const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+          )
+        : game.joined
+        ? (
+            'Joined ✓',
+            BoxDecoration(
+              color: _darkGreen.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: _darkGreen.withValues(alpha: 0.28), width: 1.5),
+            ),
+            _darkGreen,
+            const EdgeInsets.symmetric(horizontal: 18, vertical: 8.5),
+          )
+        : (
+            'Join',
+            BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [_green, _darkGreen],
+              ),
+              borderRadius: BorderRadius.circular(999),
+              boxShadow: [
+                BoxShadow(color: _darkGreen.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6)),
+              ],
+            ),
+            _cream,
+            const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+          );
+
+    final pill = Container(
+      key: Key('rec-join-${game.id}'),
+      padding: pad,
+      decoration: deco,
+      child: Text(label, style: text.copyWith(color: fg)),
+    );
+    final canJoin = !mine && !game.joined;
+    // Only Join acts here; the others fall through to the card, which opens the game.
+    return canJoin ? GestureDetector(behavior: HitTestBehavior.opaque, onTap: onJoin, child: pill) : pill;
   }
 }

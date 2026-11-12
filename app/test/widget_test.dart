@@ -11,6 +11,7 @@ import 'package:sportify/features/chat/data/chat_store.dart';
 import 'package:sportify/features/chat/state/chat_providers.dart';
 import 'package:sportify/features/auth/ui/auth_page.dart';
 import 'package:sportify/features/home/state/home_tab.dart';
+import 'package:sportify/features/home/ui/floating_nav.dart';
 import 'package:sportify/features/home/ui/home_page.dart';
 import 'package:sportify/features/open_play/data/game_chat_repository.dart';
 import 'package:sportify/features/open_play/data/open_play_repository.dart';
@@ -169,7 +170,7 @@ void main() {
     expect(find.byType(AuthPage), findsOneWidget);
   });
 
-  testWidgets('the home page opens on the dashboard, with five places to go', (tester) async {
+  testWidgets('the home page opens on the dashboard, with the floating bar below it', (tester) async {
     final swipes = FakeSwipeRepository(
       batches: [
         [candidate('c1', name: 'Ana')],
@@ -179,11 +180,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Hi, Tris 👋'), findsOneWidget);
-    for (final tab in ['Home', 'Swipe', 'Open Play', 'Chat', 'Profile']) {
-      expect(find.text(tab), findsOneWidget, reason: tab);
+    for (final label in ['AI Trainer', 'Swipe', 'Dashboard', 'Socials', 'Profile']) {
+      expect(find.text(label), findsOneWidget, reason: label);
     }
 
-    await tester.tap(find.text('Swipe'));
+    await tester.tap(find.byKey(const Key('nav-swipe')));
     await tester.pumpAndSettle();
     expect(find.text('Ana'), findsOneWidget);
   });
@@ -198,11 +199,11 @@ void main() {
     await tester.pumpWidget(_app(Stream.value(_session), swipes: swipes, openPlays: openPlays));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Open Play'));
+    await tester.tap(find.byKey(const Key('dash-find-game')));
     await tester.pumpAndSettle();
-    expect(find.text('Evening doubles'), findsOneWidget);
+    expect(find.text('Evening doubles'), findsWidgets);
 
-    await tester.tap(find.text('Swipe'));
+    await tester.tap(find.byKey(const Key('nav-swipe')));
     await tester.pumpAndSettle();
     expect(find.text('Ana'), findsOneWidget);
     expect(swipes.fetchCalls, hasLength(1)); // the deck was not loaded a second time
@@ -214,7 +215,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(chats.fetchConversationsCalls, 1);
 
-    await tester.tap(find.text('Chat'));
+    await tester.tap(find.byKey(const Key('dash-chat')));
     await tester.pumpAndSettle();
     expect(find.text('No matches yet. Keep swiping!'), findsOneWidget);
     // The tabs stay alive, so opening Chat asks again: a match made on the Swipe tab shows up.
@@ -227,7 +228,7 @@ void main() {
     await tester.pumpWidget(_app(Stream.value(_session), auth: auth, devices: devices));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Profile'));
+    await tester.tap(find.byKey(const Key('nav-profile')));
     await tester.pumpAndSettle();
     expect(find.text('@tris'), findsOneWidget);
 
@@ -251,7 +252,7 @@ void main() {
     await tester.pumpWidget(_app(Stream.value(_session), swipes: swipes, profiles: profiles));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Profile'));
+    await tester.tap(find.byKey(const Key('nav-profile')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('profile-edit')));
     await tester.pumpAndSettle();
@@ -304,7 +305,7 @@ void main() {
 
   // Phones from a small old one to a big new one, the same on its side, tablets, and a desktop window; and
   // text at the sizes people choose in their accessibility settings. Nothing may overflow or throw, on any
-  // tab, and the navigation moves to the side when there is room.
+  // tab, with the floating bar always in reach.
   group('every screen fits every size', () {
     const widths = [320.0, 360.0, 390.0, 430.0, 600.0, 768.0, 844.0, 1024.0, 1440.0];
     const textScales = [1.0, 1.5, 2.0];
@@ -356,8 +357,7 @@ void main() {
           await tester.pumpAndSettle();
 
           final container = ProviderScope.containerOf(tester.element(find.byType(HomePage)));
-          expect(find.byType(NavigationBar), width < 600 ? findsOneWidget : findsNothing);
-          expect(find.byType(NavigationRail), width < 600 ? findsNothing : findsOneWidget);
+          expect(find.byType(FloatingNav), findsOneWidget);
 
           for (final tab in AppTab.values) {
             container.read(homeTabProvider.notifier).select(tab);
