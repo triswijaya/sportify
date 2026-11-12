@@ -22,12 +22,11 @@ class GameCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(top: 12),
+      margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
         color: _card,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: _soft.withValues(alpha: 0.13)),
-        boxShadow: const [BoxShadow(color: Color(0x4D000000), blurRadius: 20, offset: Offset(0, 4))],
       ),
       clipBehavior: Clip.antiAlias,
       child: Material(
@@ -58,7 +57,7 @@ class _Header extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 120,
+      height: 158,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -73,19 +72,19 @@ class _Header extends StatelessWidget {
           ),
           Positioned(
             right: -10,
-            top: -6,
+            top: 0,
             child: ExcludeSemantics(
-              child: Icon(sportIcon(game.sportSlug), size: 120, color: _soft.withValues(alpha: 0.10)),
+              child: Icon(sportIcon(game.sportSlug), size: 150, color: _soft.withValues(alpha: 0.10)),
             ),
           ),
           // Darkens the bottom so the venue stays readable.
-          DecoratedBox(
+          const DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                begin: Alignment.bottomCenter,
-                end: Alignment.topCenter,
-                colors: [const Color(0xCC001232), const Color(0x26001232), Colors.transparent],
-                stops: const [0, 0.55, 1],
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00001232), Color(0x00001232), Color(0xCC001232)],
+                stops: [0, 0.5, 1],
               ),
             ),
           ),
@@ -97,10 +96,10 @@ class _Header extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                 decoration: BoxDecoration(color: SportifyColors.lime, borderRadius: BorderRadius.circular(6)),
                 child: const Text(
-                  'Yours',
+                  'YOURS',
                   style: TextStyle(
                     color: SportifyColors.navy,
-                    fontSize: 10,
+                    fontSize: 9.5,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.3,
                   ),
@@ -113,14 +112,14 @@ class _Header extends StatelessWidget {
             bottom: 10,
             child: Row(
               children: [
-                Icon(Icons.location_on, size: 13, color: _soft.withValues(alpha: 0.92)),
+                Icon(Icons.location_on, size: 11, color: _soft.withValues(alpha: 0.92)),
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
                     game.venueName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: _soft.withValues(alpha: 0.92), fontSize: 12, fontWeight: FontWeight.w500),
+                    style: TextStyle(color: _soft.withValues(alpha: 0.92), fontSize: 11, fontWeight: FontWeight.w500),
                   ),
                 ),
               ],
@@ -145,14 +144,14 @@ class _Body extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4),
       child: Row(
         children: [
-          Icon(icon, size: 13, color: _soft.withValues(alpha: 0.55)),
-          const SizedBox(width: 7),
+          Icon(icon, size: 12, color: _soft.withValues(alpha: 0.55)),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: _soft.withValues(alpha: 0.80), fontSize: 13, fontWeight: FontWeight.w500),
+              style: TextStyle(color: _soft.withValues(alpha: 0.80), fontSize: 12.5, fontWeight: FontWeight.w500),
             ),
           ),
         ],
@@ -166,7 +165,7 @@ class _Body extends StatelessWidget {
         children: [
           Row(
             children: [
-              Flexible(child: _SportTag(game.sportName)),
+              Flexible(child: _SportTag(game.sportName.toUpperCase())),
               const Spacer(),
               _StatusBadge(full: game.isFull),
             ],
@@ -176,22 +175,31 @@ class _Body extends StatelessWidget {
             game.title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: _soft, fontSize: 17, fontWeight: FontWeight.w700, height: 1.25),
+            style: const TextStyle(
+              color: _soft,
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              height: 1.3,
+              letterSpacing: -0.4,
+            ),
           ),
           const SizedBox(height: 4),
           meta(Icons.calendar_today_outlined, formatStart(game.startsAt.toLocal())),
           meta(Icons.person_outline, game.hostName),
           const SizedBox(height: 12),
           // A Wrap, not a Row: with large text the button drops to its own line instead of overflowing.
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 12,
-            runSpacing: 8,
-            children: [
-              _PlayersPill(players: game.players, max: game.maxPlayers),
-              _Action(game: game, isMine: isMine, onJoin: onJoin),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                _PlayersPill(players: game.players, max: game.maxPlayers),
+                _Action(game: game, isMine: isMine, onJoin: onJoin),
+              ],
+            ),
           ),
         ],
       ),
@@ -212,7 +220,7 @@ class _SportTag extends StatelessWidget {
       name,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(color: _soft, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.2),
+      style: const TextStyle(color: _soft, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 0.2),
     ),
   );
 }
@@ -226,9 +234,10 @@ class _StatusBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = full ? const Color(0xFFF87171) : SportifyColors.green;
     final dot = full ? const Color(0xFFEF4444) : SportifyColors.green;
+    final tint = full ? const Color(0xFFEF4444).withValues(alpha: 0.16) : SportifyColors.green.withValues(alpha: 0.18);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(999)),
+      decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(999)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -240,7 +249,7 @@ class _StatusBadge extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             full ? 'Full' : 'Open',
-            style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
+            style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -264,11 +273,11 @@ class _PlayersPill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.group, size: 13, color: _soft.withValues(alpha: 0.55)),
+          Icon(Icons.group, size: 12, color: _soft.withValues(alpha: 0.55)),
           const SizedBox(width: 5),
           Text(
             '$players/$max',
-            style: TextStyle(color: _soft.withValues(alpha: 0.88), fontSize: 13, fontWeight: FontWeight.w600),
+            style: TextStyle(color: _soft.withValues(alpha: 0.88), fontSize: 12, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -287,33 +296,76 @@ class _Action extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final canJoin = !isMine && !game.joined && !game.isFull;
-    final (label, fg, bg, icon) = isMine
-        ? ('Hosting', SportifyColors.lime, SportifyColors.lime.withValues(alpha: 0.14), null)
+    final lime = SportifyColors.lime;
+    final green = SportifyColors.green;
+    final (String label, Color fg, BoxDecoration deco) = isMine
+        ? (
+            'Manage',
+            lime,
+            BoxDecoration(
+              color: lime.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: lime.withValues(alpha: 0.28)),
+            ),
+          )
         : game.joined
-        ? ('Joined', SportifyColors.green, SportifyColors.green.withValues(alpha: 0.12), Icons.check)
+        ? (
+            'Joined',
+            green,
+            BoxDecoration(
+              color: green.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: green.withValues(alpha: 0.28)),
+            ),
+          )
         : game.isFull
-        ? ('Full', _soft.withValues(alpha: 0.40), _soft.withValues(alpha: 0.06), null)
-        : ('Join', _soft, SportifyColors.darkGreen, null);
+        ? (
+            'Full',
+            _soft.withValues(alpha: 0.40),
+            BoxDecoration(
+              color: _soft.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: _soft.withValues(alpha: 0.16)),
+            ),
+          )
+        : (
+            'Join',
+            _soft,
+            BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [SportifyColors.green, SportifyColors.darkGreen],
+              ),
+              borderRadius: BorderRadius.circular(10),
+              boxShadow: [
+                BoxShadow(
+                  color: SportifyColors.darkGreen.withValues(alpha: 0.30),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+          );
 
-    return FilledButton(
-      key: Key('join-${game.id}'),
-      onPressed: canJoin ? onJoin : null,
-      style: FilledButton.styleFrom(
-        backgroundColor: bg,
-        foregroundColor: fg,
-        disabledBackgroundColor: bg,
-        disabledForegroundColor: fg,
-        minimumSize: const Size(0, 36),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[Icon(icon, size: 15), const SizedBox(width: 4)],
-          Text(label),
-        ],
+    return DecoratedBox(
+      decoration: deco,
+      child: FilledButton(
+        key: Key('join-${game.id}'),
+        onPressed: canJoin ? onJoin : null,
+        style: FilledButton.styleFrom(
+          backgroundColor: Colors.transparent,
+          disabledBackgroundColor: Colors.transparent,
+          foregroundColor: fg,
+          disabledForegroundColor: fg,
+          shadowColor: Colors.transparent,
+          minimumSize: const Size(0, 31),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 0.1),
+        ),
+        child: Text(label),
       ),
     );
   }

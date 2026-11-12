@@ -32,7 +32,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pump(tester, game('a', title: 'Evening doubles', players: 2, maxPlayers: 4));
 
-    expect(inCard(find.text('Badminton')), findsOneWidget);
+    expect(inCard(find.text('BADMINTON')), findsOneWidget);
     expect(inCard(find.text('Open')), findsOneWidget);
     expect(inCard(find.text('Evening doubles')), findsOneWidget);
     expect(inCard(find.text(formatStart(DateTime.utc(2026, 11, 14, 11).toLocal()))), findsOneWidget);
@@ -66,15 +66,15 @@ void main() {
     await pump(tester, game('a', joined: true));
 
     expect(inCard(find.text('Joined')), findsOneWidget);
-    expect(inCard(find.text('Yours')), findsNothing);
+    expect(inCard(find.text('YOURS')), findsNothing);
     expect(tester.widget<FilledButton>(find.byKey(const Key('join-a'))).onPressed, isNull);
   });
 
-  testWidgets('a game I host is marked Yours and says Hosting', (tester) async {
+  testWidgets('a game I host is marked Yours and offers Manage', (tester) async {
     await pump(tester, game('a', joined: true), isMine: true);
 
-    expect(inCard(find.text('Yours')), findsOneWidget);
-    expect(inCard(find.text('Hosting')), findsOneWidget);
+    expect(inCard(find.text('YOURS')), findsOneWidget);
+    expect(inCard(find.text('Manage')), findsOneWidget);
     expect(inCard(find.text('Joined')), findsNothing);
   });
 

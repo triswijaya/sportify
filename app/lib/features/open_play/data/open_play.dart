@@ -81,7 +81,7 @@ enum GameFilter {
   open('Open'),
   full('Full'),
   today('Today'),
-  mine('My games');
+  mine('My Games');
 
   const GameFilter(this.label);
 

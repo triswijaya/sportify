@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sportify/core/theme.dart';
+import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/open_play/data/open_play.dart';
 import 'package:sportify/features/open_play/data/open_play_repository.dart';
+import 'package:sportify/features/open_play/ui/create_open_play_page.dart';
 import 'package:sportify/features/open_play/ui/open_play_tab.dart';
 import 'package:sportify/features/profile/data/models.dart';
 import 'package:sportify/features/profile/state/profile_providers.dart';
@@ -24,6 +26,7 @@ void main() {
       ProviderScope(
         overrides: [
           openPlayRepositoryProvider.overrideWithValue(repo),
+          currentUserIdProvider.overrideWithValue('me'),
           sportsProvider.overrideWith(
             (ref) async => const [Sport(slug: 'badminton', name: 'Badminton'), Sport(slug: 'running', name: 'Running')],
           ),
@@ -49,7 +52,7 @@ void main() {
     expect(find.text('GOR Senayan'), findsOneWidget);
     expect(find.textContaining('Rani'), findsWidgets);
     expect(find.text('2/4'), findsOneWidget);
-    expect(find.text('Badminton'), findsWidgets);
+    expect(find.text('BADMINTON'), findsWidgets);
     expect(find.text(formatStart(DateTime.utc(2026, 11, 14, 11).toLocal())), findsOneWidget);
     expect(tester.widget<FilledButton>(join('a')).onPressed, isNotNull);
   });
@@ -207,6 +210,49 @@ void main() {
 
       expect(find.text('No games match.'), findsOneWidget);
       expect(find.text('No games coming up.'), findsNothing);
+    });
+  });
+
+  group('sections and the create button', () {
+    setUp(() {
+      repo.games = [game('a', title: 'Evening doubles'), game('b', title: 'My own game', hostId: 'me', joined: true)];
+    });
+
+    testWidgets('games of other people and my own are listed apart, with counts', (tester) async {
+      await pumpTab(tester);
+
+      expect(find.text('OTHER SESSIONS'), findsOneWidget);
+      expect(find.text('YOUR SESSIONS'), findsOneWidget);
+      expect(find.text('Evening doubles'), findsOneWidget);
+      expect(find.text('My own game'), findsOneWidget);
+    });
+
+    testWidgets('my sessions fold away and come back', (tester) async {
+      await pumpTab(tester);
+
+      await tester.tap(find.text('YOUR SESSIONS'));
+      await tester.pumpAndSettle();
+      expect(find.text('My own game'), findsNothing);
+
+      await tester.tap(find.text('YOUR SESSIONS'));
+      await tester.pumpAndSettle();
+      expect(find.text('My own game'), findsOneWidget);
+    });
+
+    testWidgets('the plus button opens the create page', (tester) async {
+      await pumpTab(tester);
+
+      await tester.tap(find.byKey(const Key('open-play-create')));
+      await tester.pumpAndSettle();
+      expect(find.byType(CreateOpenPlayPage), findsOneWidget);
+    });
+
+    testWidgets('the bell says there is nothing yet', (tester) async {
+      await pumpTab(tester);
+
+      await tester.tap(find.byKey(const Key('open-play-bell')));
+      await tester.pump();
+      expect(find.text('Belum ada notifikasi.'), findsOneWidget);
     });
   });
 }
