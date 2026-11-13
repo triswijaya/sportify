@@ -76,10 +76,10 @@ void main() {
     expect(find.text('Tris'), findsOneWidget);
     expect(find.text('@tris'), findsOneWidget);
     expect(find.text('Plays on Sundays'), findsOneWidget);
-    expect(find.text('Badminton'), findsOneWidget);
-    expect(find.text('Competitive'), findsOneWidget); // advanced
-    expect(find.text('Running'), findsOneWidget);
-    expect(find.text('Beginner'), findsOneWidget);
+    expect(find.text('BADMINTON'), findsOneWidget);
+    expect(find.text('COMPETITIVE'), findsOneWidget); // advanced
+    expect(find.text('RUNNING'), findsOneWidget);
+    expect(find.text('BEGINNER'), findsOneWidget);
     expect(find.text('Get Fitter'), findsOneWidget);
     expect(find.text('Host Games'), findsOneWidget);
   });
@@ -102,12 +102,13 @@ void main() {
     failing.mySports = const [SportPick('badminton', SkillLevel.pro)];
     await tester.tap(find.byKey(const Key('profile-sports-retry')));
     await tester.pumpAndSettle();
-    expect(find.text('Pro'), findsOneWidget);
+    expect(find.text('PRO'), findsOneWidget);
   });
 
   testWidgets('Sign out signs out', (tester) async {
     await pumpTab(tester);
-    await tester.ensureVisible(find.byKey(const Key('profile-signout')));
+    await tester.tap(find.byKey(const Key('profile-settings')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('profile-signout')));
     await tester.pump();
 
@@ -117,7 +118,8 @@ void main() {
   group('delete account', () {
     Future<void> openDialog(WidgetTester tester) async {
       await pumpTab(tester);
-      await tester.ensureVisible(find.byKey(const Key('profile-delete')));
+      await tester.tap(find.byKey(const Key('profile-settings')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('profile-delete')));
       await tester.pumpAndSettle();
     }

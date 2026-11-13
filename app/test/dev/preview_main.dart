@@ -45,9 +45,20 @@ void main() {
       overrides: [
         authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
         profileRepositoryProvider.overrideWithValue(
-          FakeProfileRepository(
-            profile: const Profile(id: 'user-1', username: 'budi', displayName: 'Budi Santoso'),
-          ),
+          (FakeProfileRepository(
+              profile: const Profile(
+                id: 'user-1',
+                username: 'budi',
+                displayName: 'Budi Santoso',
+                bio: 'Competitive player. Badminton & Basketball fanatic. Jakarta based.',
+                goals: {PlayGoal.getFitter, PlayGoal.hostGames, PlayGoal.meetNewPeople},
+              ),
+            )
+            ..mySports = const [
+              SportPick('badminton', SkillLevel.advanced),
+              SportPick('basketball', SkillLevel.intermediate),
+              SportPick('running', SkillLevel.beginner),
+            ]),
         ),
         swipeRepositoryProvider.overrideWithValue(
           FakeSwipeRepository(
@@ -60,6 +71,24 @@ void main() {
           FakeChatRepository(
             conversations: [
               Conversation(otherId: 'u1', username: 'rani', displayName: 'Rani', matchedAt: DateTime.now().toUtc()),
+              Conversation(
+                otherId: 'u2',
+                username: 'dimas',
+                displayName: 'Dimas Wijaya',
+                matchedAt: DateTime.now().toUtc(),
+                lastBody: 'Morning Basketball open play? check the court',
+                lastAt: DateTime.now().toUtc().subtract(const Duration(days: 2)),
+                lastSenderId: 'u2',
+              ),
+              Conversation(
+                otherId: 'u3',
+                username: 'sari',
+                displayName: 'Sari Dewi',
+                matchedAt: DateTime.now().toUtc(),
+                lastBody: "Perfect, let's meet at the court",
+                lastAt: DateTime.now().toUtc().subtract(const Duration(minutes: 5)),
+                lastSenderId: 'user-1',
+              ),
             ],
           ),
         ),

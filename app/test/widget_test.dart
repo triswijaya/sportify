@@ -232,6 +232,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('@tris'), findsOneWidget);
 
+    await tester.tap(find.byKey(const Key('profile-settings')));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle(); // this device is taken off my account first, then the session ends
     expect(devices.unregistered, hasLength(1));

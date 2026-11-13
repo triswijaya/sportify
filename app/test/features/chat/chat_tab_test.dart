@@ -71,7 +71,54 @@ void main() {
     expect(find.text('Rani'), findsOneWidget);
     expect(find.text('See you Saturday'), findsOneWidget);
     expect(find.text('You: Sounds good'), findsOneWidget); // my own last message is marked
-    expect(find.text('Say hi to Lina'), findsOneWidget); // nobody has written yet
+    // Nobody has written to Lina yet, so she is a new match to say hi to, not a conversation.
+    expect(find.byKey(const Key('match-c')), findsOneWidget);
+    expect(find.byKey(const Key('conversation-c')), findsNothing);
+    expect(find.text('NEW MATCHES'), findsOneWidget);
+    expect(find.text('RECENT CHATS'), findsOneWidget);
+  });
+
+  testWidgets('the search narrows the list by name or username', (tester) async {
+    repo.conversations = [
+      convo('a', 'Rani', last: 'Hi', lastSender: 'a'),
+      convo('b', 'Bayu', last: 'Yo', lastSender: 'b'),
+    ];
+    await pumpTab(tester);
+
+    await tester.enterText(find.byKey(const Key('chats-search')), 'ban');
+    await tester.pump();
+    expect(find.byKey(const Key('conversation-a')), findsNothing);
+    expect(find.byKey(const Key('conversation-b')), findsNothing);
+    expect(find.text('No conversations match.'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('chats-search')), 'bay');
+    await tester.pump();
+    expect(find.byKey(const Key('conversation-b')), findsOneWidget);
+    expect(find.byKey(const Key('conversation-a')), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('chats-search')), 'user_a');
+    await tester.pump();
+    expect(find.byKey(const Key('conversation-a')), findsOneWidget);
+  });
+
+  testWidgets('the bell says there is nothing yet', (tester) async {
+    await pumpTab(tester);
+    await tester.tap(find.byKey(const Key('chats-bell')));
+    await tester.pump();
+    expect(find.text('Belum ada notifikasi.'), findsOneWidget);
+  });
+
+  group('chatTime', () {
+    final now = DateTime(2026, 11, 13, 15, 0);
+
+    test('is the time for today', () {
+      expect(chatTime(DateTime(2026, 11, 13, 9, 5), now), '09:05');
+    });
+
+    test('is the day and month for any other day', () {
+      expect(chatTime(DateTime(2026, 6, 11, 9, 5), now), '11 Jun');
+      expect(chatTime(DateTime(2026, 11, 12, 23, 59), now), '12 Nov');
+    });
   });
 
   testWidgets('says so when there are no matches yet', (tester) async {
