@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/popups.dart';
 import '../../../core/sport_icon.dart';
 import '../../../core/theme.dart';
 import '../../auth/state/auth_providers.dart';
@@ -16,10 +17,8 @@ class ProfileTab extends ConsumerWidget {
   const ProfileTab({super.key});
 
   void _settings(BuildContext context, WidgetRef ref, Profile profile) {
-    showModalBottomSheet<void>(
+    showDarkSheet<void>(
       context: context,
-      backgroundColor: _card,
-      showDragHandle: true,
       builder: (sheet) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -50,7 +49,7 @@ class ProfileTab extends ConsumerWidget {
                 ),
                 onPressed: () {
                   Navigator.of(sheet).pop();
-                  showDialog<void>(
+                  showDarkDialog<void>(
                     context: context,
                     barrierDismissible: false,
                     builder: (_) => DeleteAccountDialog(username: profile.username),
@@ -120,7 +119,6 @@ class ProfileTab extends ConsumerWidget {
   }
 }
 
-const _card = Color(0xFF0E2F56);
 const _cream = SportifyColors.cream;
 const _green = SportifyColors.green;
 

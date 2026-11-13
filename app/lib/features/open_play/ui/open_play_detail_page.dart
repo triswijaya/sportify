@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/popups.dart';
 import '../../../core/sport_icon.dart';
 import '../../../core/theme.dart';
 import '../../auth/state/auth_providers.dart';
@@ -18,7 +19,7 @@ class OpenPlayDetailPage extends ConsumerWidget {
   final String gameId;
 
   Future<void> _confirmLeave(BuildContext context, WidgetRef ref) async {
-    final leave = await showDialog<bool>(
+    final leave = await showDarkDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Leave this game?'),
@@ -50,7 +51,7 @@ class OpenPlayDetailPage extends ConsumerWidget {
   Future<void> _confirmCancel(BuildContext context, WidgetRef ref) async {
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
-    final cancel = await showDialog<bool>(
+    final cancel = await showDarkDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Cancel this game?'),

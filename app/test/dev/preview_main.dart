@@ -61,11 +61,11 @@ void main() {
             ]),
         ),
         swipeRepositoryProvider.overrideWithValue(
-          FakeSwipeRepository(
+          (FakeSwipeRepository(
             batches: [
               [candidate('c1', name: 'Ana')],
             ],
-          ),
+          )..matches.add('c1')),
         ),
         chatRepositoryProvider.overrideWithValue(
           FakeChatRepository(

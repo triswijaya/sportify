@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/popups.dart';
 import '../../../core/snack.dart';
 import '../../../core/theme.dart';
 import '../../auth/state/auth_providers.dart';
@@ -30,9 +31,8 @@ class _OpenPlayTabState extends ConsumerState<OpenPlayTab> {
   Future<void> _openFilter() {
     final controller = ref.read(openPlayControllerProvider.notifier);
     final current = ref.read(openPlayControllerProvider).sport;
-    return showModalBottomSheet<void>(
+    return showDarkSheet<void>(
       context: context,
-      showDragHandle: true,
       builder: (context) => SafeArea(
         child: Consumer(
           builder: (context, ref, _) {

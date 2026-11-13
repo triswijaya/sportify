@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/popups.dart';
 import '../../../core/theme.dart';
 import '../../chat/ui/conversation_page.dart';
 import '../../profile/state/profile_providers.dart';
@@ -22,7 +23,7 @@ class _SwipePageState extends ConsumerState<SwipePage> {
   final _topCard = SwipeableCardController();
 
   Future<void> _showMatch(Candidate person) async {
-    final wantsToMessage = await showDialog<bool>(context: context, builder: (_) => _MatchDialog(person: person));
+    final wantsToMessage = await showDarkDialog<bool>(context: context, builder: (_) => _MatchDialog(person: person));
     if (!mounted) return;
     ref.read(swipeControllerProvider.notifier).dismissMatch();
     if (wantsToMessage == true) {
@@ -35,9 +36,8 @@ class _SwipePageState extends ConsumerState<SwipePage> {
   Future<void> _openFilter() {
     final controller = ref.read(swipeControllerProvider.notifier);
     final current = ref.read(swipeControllerProvider).sport;
-    return showModalBottomSheet<void>(
+    return showDarkSheet<void>(
       context: context,
-      showDragHandle: true,
       builder: (context) => SafeArea(
         child: Consumer(builder: (context, ref, _) {
           final sports = ref.watch(sportsProvider).value ?? const [];
@@ -321,33 +321,95 @@ class _Notice extends StatelessWidget {
   }
 }
 
-class _MatchDialog extends StatelessWidget {
+/// Two round letters leaning together with a heart between them, and the way on.
+class _MatchDialog extends ConsumerWidget {
   const _MatchDialog({required this.person});
 
   final Candidate person;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(myProfileProvider).value?.displayName ?? '';
+
+    Widget avatar(String name, double angle) => Transform.rotate(
+      angle: angle,
+      child: Container(
+        width: 86,
+        height: 86,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: SportifyColors.blue,
+          border: Border.all(color: const Color(0xFF0D2A4A), width: 3),
+          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 24, offset: Offset(0, 8))],
+        ),
+        child: Text(
+          name.isEmpty ? '?' : name.characters.first.toUpperCase(),
+          style: const TextStyle(color: SportifyColors.cream, fontSize: 34, fontWeight: FontWeight.w800),
+        ),
+      ),
+    );
+
     return Dialog(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.favorite, size: 56, color: theme.colorScheme.primary),
-            const SizedBox(height: 12),
-            Text("It's a match!", style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 8),
-            Text('You and ${person.displayName} liked each other.', textAlign: TextAlign.center),
-            const SizedBox(height: 20),
-            FilledButton(
-              key: const Key('message-match'),
-              onPressed: () => Navigator.of(context).pop(true),
-              child: Text('Message ${person.displayName}'),
-            ),
-            TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep Swiping')),
-          ],
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 300),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  avatar(me, -0.07),
+                  Transform.translate(
+                    offset: const Offset(-8, 0),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: SportifyColors.navy,
+                        border: Border.all(color: const Color(0xFF0D2A4A), width: 2),
+                        boxShadow: const [BoxShadow(color: Color(0x80000000), blurRadius: 12, offset: Offset(0, 4))],
+                      ),
+                      child: const Icon(Icons.favorite, size: 18, color: SportifyColors.green),
+                    ),
+                  ),
+                  Transform.translate(offset: const Offset(-16, 0), child: avatar(person.displayName, 0.07)),
+                ],
+              ),
+              const SizedBox(height: 24),
+              const Text(
+                "It's a match!",
+                style: TextStyle(color: SportifyColors.green, fontSize: 26, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'You and ${person.displayName} liked each other.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: SportifyColors.cream.withValues(alpha: 0.8), fontSize: 14, height: 1.45),
+              ),
+              const SizedBox(height: 24),
+              FilledButton(
+                key: const Key('message-match'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  shape: const StadiumBorder(),
+                  textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                ),
+                onPressed: () => Navigator.of(context).pop(true),
+                child: Text('Message ${person.displayName}'),
+              ),
+              const SizedBox(height: 4),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                style: TextButton.styleFrom(foregroundColor: SportifyColors.cream.withValues(alpha: 0.6)),
+                child: const Text('Keep Swiping'),
+              ),
+            ],
+          ),
         ),
       ),
     );

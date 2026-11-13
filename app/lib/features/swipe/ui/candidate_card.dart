@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/popups.dart';
 import '../../../core/theme.dart';
 import '../../profile/data/models.dart';
 import '../data/candidate.dart';
@@ -147,9 +148,8 @@ class _Pill extends StatelessWidget {
 
 /// The full profile of one person, from the "View profile" button.
 Future<void> showCandidateDetails(BuildContext context, Candidate candidate) {
-  return showModalBottomSheet<void>(
+  return showDarkSheet<void>(
     context: context,
-    showDragHandle: true,
     isScrollControlled: true,
     builder: (context) {
       final theme = Theme.of(context);
