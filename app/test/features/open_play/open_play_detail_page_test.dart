@@ -67,7 +67,7 @@ void main() {
     expect(find.byType(OpenPlayDetailPage), findsOneWidget);
     expect(find.text('Evening doubles'), findsOneWidget);
     expect(find.text('GOR Senayan'), findsOneWidget);
-    expect(find.text('Hosted by Rani'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('detail-host'))).data, 'Rani');
     expect(find.byKey(const Key('detail-count')), findsOneWidget);
     expect(find.text('2 of 4 players'), findsWidgets);
     expect(find.text('@dev_rani'), findsOneWidget);
@@ -131,7 +131,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(repo.leaveCalls, ['a']);
-    expect(find.text('Join game'), findsOneWidget);
+    expect(find.text('Join Now'), findsOneWidget);
     expect(find.text('2 of 4 players'), findsWidgets);
   });
 
