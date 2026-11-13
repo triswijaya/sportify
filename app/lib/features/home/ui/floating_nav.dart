@@ -161,14 +161,18 @@ class _Item extends StatelessWidget {
             children: [
               SizedBox(width: 28, height: 28, child: OverflowBox(maxWidth: 40, maxHeight: 40, child: _icon())),
               const SizedBox(height: 4),
-              Text(
-                label,
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  height: 1,
-                  color: active ? SportifyColors.cream : Colors.white.withValues(alpha: 0.35),
+              // A wider font (Inter on Android) shrinks the label to fit its slot instead of being cut off.
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    height: 1,
+                    color: active ? SportifyColors.cream : Colors.white.withValues(alpha: 0.35),
+                  ),
                 ),
               ),
             ],

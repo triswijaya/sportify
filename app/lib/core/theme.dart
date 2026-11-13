@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 /// The Sportify palette.
@@ -10,7 +11,14 @@ abstract final class SportifyColors {
   static const blue = Color(0xFF1E4990);
 }
 
-// shortcut: system font and light theme only, add Nunito and a dark scheme with the first polish pass
+/// The font the app asks for. Apple's own system font (San Francisco) is what the design uses and is already
+/// there on iPhone, so nothing is named; elsewhere Inter, the closest free match, is bundled.
+String? fontFamilyFor(TargetPlatform platform) => switch (platform) {
+  TargetPlatform.iOS || TargetPlatform.macOS => null,
+  _ => 'Inter',
+};
+
+// shortcut: light scheme only; the screens paint their own navy, so the theme stays the base for dialogs and pickers
 ThemeData buildTheme() {
   const scheme = ColorScheme.light(
     primary: SportifyColors.darkGreen,
@@ -24,13 +32,10 @@ ThemeData buildTheme() {
   );
   return ThemeData(
     useMaterial3: true,
+    fontFamily: fontFamilyFor(defaultTargetPlatform),
     colorScheme: scheme,
     scaffoldBackgroundColor: scheme.surface,
-    appBarTheme: AppBarTheme(
-      backgroundColor: scheme.surface,
-      foregroundColor: scheme.onSurface,
-      elevation: 0,
-    ),
+    appBarTheme: AppBarTheme(backgroundColor: scheme.surface, foregroundColor: scheme.onSurface, elevation: 0),
     inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
   );
 }

@@ -95,6 +95,7 @@ class _CreateOpenPlayPageState extends ConsumerState<CreateOpenPlayPage> {
   Widget _pickerTheme(BuildContext context, Widget? child) => Theme(
     data: ThemeData(
       useMaterial3: true,
+      fontFamily: Theme.of(context).textTheme.bodyMedium?.fontFamily,
       colorScheme: const ColorScheme.dark(
         primary: SportifyColors.lime,
         onPrimary: SportifyColors.navy,
