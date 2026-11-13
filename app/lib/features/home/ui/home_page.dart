@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/snack.dart';
+import '../../ai_trainer/ui/ai_trainer_page.dart';
 import '../../chat/state/chat_controller.dart';
 import '../../chat/state/chat_providers.dart';
 import '../../chat/ui/chat_tab.dart';
@@ -82,7 +83,7 @@ class _HomePageState extends ConsumerState<HomePage> {
     void select(NavItem item) {
       switch (item) {
         case NavItem.aiTrainer:
-          showNotice(context, 'AI Trainer segera hadir.');
+          Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const AiTrainerPage()));
         case NavItem.socials:
           showNotice(context, 'Socials segera hadir.');
         case NavItem.swipe:

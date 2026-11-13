@@ -1,8 +1,9 @@
 // A way to look at the app on a simulator without a backend: the real app, wired to the test fakes.
-// flutter run -d <simulator> -t test/dev/preview_main.dart [--dart-define=SIGNED_OUT=true] [--dart-define=ONBOARDING=true]
+// flutter run -d <simulator> -t test/dev/preview_main.dart [--dart-define=SIGNED_OUT=true] [--dart-define=ONBOARDING=true] [--dart-define=SCRIPTED_POSE=true]
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sportify/app.dart';
+import 'package:sportify/features/ai_trainer/state/pose_providers.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/auth/data/auth_repository.dart';
 import 'package:sportify/features/chat/data/chat_models.dart';
@@ -19,6 +20,7 @@ import 'package:sportify/features/swipe/data/swipe_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../support/candidates.dart';
+import 'scripted_pose_detector.dart';
 import '../support/fake_auth_repository.dart';
 import '../support/fake_chat_repository.dart';
 import '../support/fake_game_chat_repository.dart';
@@ -142,6 +144,8 @@ void main() {
         gameChatRepositoryProvider.overrideWithValue(FakeGameChatRepository()),
         pushServiceProvider.overrideWithValue(FakePushService()),
         deviceRepositoryProvider.overrideWithValue(FakeDeviceRepository()),
+        if (const bool.fromEnvironment('SCRIPTED_POSE'))
+          poseDetectorFactoryProvider.overrideWithValue(ScriptedPoseDetector.new),
         sessionProvider.overrideWith((ref) => Stream.value(const bool.fromEnvironment('SIGNED_OUT') ? null : session)),
       ],
       child: const SportifyApp(),

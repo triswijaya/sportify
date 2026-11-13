@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sportify/app.dart';
+import 'package:sportify/features/ai_trainer/state/pose_providers.dart';
+import 'package:sportify/features/ai_trainer/ui/ai_trainer_page.dart';
 import 'package:sportify/features/auth/data/auth_repository.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/chat/data/chat_repository.dart';
@@ -31,6 +33,7 @@ import 'support/fake_auth_repository.dart';
 import 'support/fake_chat_repository.dart';
 import 'support/fake_game_chat_repository.dart';
 import 'support/fake_open_play_repository.dart';
+import 'support/fake_pose_detector.dart';
 import 'support/fake_push.dart';
 import 'support/fake_profile_repository.dart';
 import 'support/fake_swipe_repository.dart';
@@ -58,6 +61,7 @@ Widget _app(
   FakeOpenPlayRepository? openPlays,
   FakePushService? push,
   FakeDeviceRepository? devices,
+  FakePoseDetector? pose,
 }) => ProviderScope(
   overrides: [
     authRepositoryProvider.overrideWithValue(auth ?? FakeAuthRepository()),
@@ -69,6 +73,7 @@ Widget _app(
     gameChatRepositoryProvider.overrideWithValue(FakeGameChatRepository()),
     pushServiceProvider.overrideWithValue(push ?? FakePushService()),
     deviceRepositoryProvider.overrideWithValue(devices ?? FakeDeviceRepository()),
+    poseDetectorFactoryProvider.overrideWithValue(() => pose ?? FakePoseDetector()),
     sessionProvider.overrideWith((ref) => sessions),
   ],
   child: const SportifyApp(),
@@ -187,6 +192,22 @@ void main() {
     await tester.tap(find.byKey(const Key('nav-swipe')));
     await tester.pumpAndSettle();
     expect(find.text('Ana'), findsOneWidget);
+  });
+
+  testWidgets('AI Trainer opens the squat coach, and leaving it closes the camera', (tester) async {
+    final pose = FakePoseDetector();
+    await tester.pumpWidget(_app(Stream.value(_session), pose: pose));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('nav-aiTrainer')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AiTrainerPage), findsOneWidget);
+    expect(pose.starts, 1);
+
+    await tester.tap(find.byKey(const Key('coach-back')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AiTrainerPage), findsNothing);
+    expect(pose.stops, 1);
   });
 
   testWidgets('the tabs switch, and the swipe deck is still there when you come back', (tester) async {
