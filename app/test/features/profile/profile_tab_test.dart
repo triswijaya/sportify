@@ -237,6 +237,25 @@ void main() {
       expect(typed('edit-bio'), 'Plays on Sundays');
     });
 
+    testWidgets('shows the username, which cannot be changed, and goes back without saving', (tester) async {
+      await openEdit(tester);
+
+      expect(tester.widget<Text>(find.byKey(const Key('edit-username'))).data, 'tris');
+      // Left like the other fields, not centred in the card.
+      expect(
+        tester.getTopLeft(find.byKey(const Key('edit-username'))).dx,
+        tester.getTopLeft(find.byKey(const Key('edit-name'))).dx,
+      );
+      expect(
+        find.descendant(of: find.byKey(const Key('edit-username')), matching: find.byType(EditableText)),
+        findsNothing,
+      );
+
+      await tester.tap(find.byKey(const Key('edit-back')));
+      await tester.pumpAndSettle();
+      expect(find.byType(EditProfilePage), findsNothing);
+    });
+
     testWidgets('saving changes the profile on screen and goes back', (tester) async {
       await openEdit(tester);
       await tester.enterText(find.byKey(const Key('edit-name')), '  Tris W  ');
