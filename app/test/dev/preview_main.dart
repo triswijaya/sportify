@@ -1,5 +1,5 @@
 // A way to look at the app on a simulator without a backend: the real app, wired to the test fakes.
-// flutter run -d <simulator> -t test/dev/preview_main.dart [--dart-define=SIGNED_OUT=true]
+// flutter run -d <simulator> -t test/dev/preview_main.dart [--dart-define=SIGNED_OUT=true] [--dart-define=ONBOARDING=true]
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sportify/app.dart';
@@ -46,13 +46,15 @@ void main() {
         authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
         profileRepositoryProvider.overrideWithValue(
           (FakeProfileRepository(
-              profile: const Profile(
-                id: 'user-1',
-                username: 'budi',
-                displayName: 'Budi Santoso',
-                bio: 'Competitive player. Badminton & Basketball fanatic. Jakarta based.',
-                goals: {PlayGoal.getFitter, PlayGoal.hostGames, PlayGoal.meetNewPeople},
-              ),
+              profile: const bool.fromEnvironment('ONBOARDING')
+                  ? null
+                  : const Profile(
+                      id: 'user-1',
+                      username: 'budi',
+                      displayName: 'Budi Santoso',
+                      bio: 'Competitive player. Badminton & Basketball fanatic. Jakarta based.',
+                      goals: {PlayGoal.getFitter, PlayGoal.hostGames, PlayGoal.meetNewPeople},
+                    ),
             )
             ..mySports = const [
               SportPick('badminton', SkillLevel.advanced),

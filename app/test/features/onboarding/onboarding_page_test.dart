@@ -85,8 +85,8 @@ void main() {
     await goNext(tester);
 
     expect(find.text('How would you describe yourself?'), findsOneWidget);
-    expect(find.text('Badminton'), findsOneWidget);
-    expect(find.text('Running'), findsOneWidget);
+    expect(find.text('BADMINTON'), findsOneWidget);
+    expect(find.text('RUNNING'), findsOneWidget);
     expect(find.text('Competitive'), findsNWidgets(2));
     expect(find.text('Play for fun'), findsNWidgets(2));
   });
@@ -101,7 +101,7 @@ void main() {
 
     expect(find.text('What do you want to play?'), findsOneWidget);
     expect(
-      find.descendant(of: find.byKey(const Key('sport-badminton')), matching: find.byIcon(Icons.check_circle)),
+      find.descendant(of: find.byKey(const Key('sport-badminton')), matching: find.byIcon(Icons.check)),
       findsOneWidget,
     );
   });
