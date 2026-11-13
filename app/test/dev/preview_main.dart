@@ -69,6 +69,26 @@ void main() {
         ),
         chatRepositoryProvider.overrideWithValue(
           FakeChatRepository(
+            myId: 'user-1',
+            history: {
+              'u3': [
+                for (final (i, m) in [
+                  ('u3', 'Hey! We matched on Badminton, nice!', 3, 16),
+                  ('user-1', "Hey Sari! Yeah, let's play sometime?", 3, 18),
+                  ('u3', 'Sounds good! Are you free this weekend?', 2, 10),
+                  ('user-1', 'Saturday morning works for me!', 2, 11),
+                  ('u3', "Perfect, let's meet at the court", 0, 9),
+                ].indexed)
+                  Message(
+                    id: 'm$i',
+                    seq: i + 1,
+                    senderId: m.$1,
+                    body: m.$2,
+                    createdAt: DateTime.now().subtract(Duration(days: m.$3)).copyWith(hour: m.$4, minute: 10).toUtc(),
+                    clientId: 'c$i',
+                  ),
+              ],
+            },
             conversations: [
               Conversation(otherId: 'u1', username: 'rani', displayName: 'Rani', matchedAt: DateTime.now().toUtc()),
               Conversation(

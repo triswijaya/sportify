@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sportify/core/chat_ui.dart';
 import 'package:sportify/core/theme.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/chat/data/chat_repository.dart';
@@ -246,7 +247,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(ConversationPage), findsOneWidget);
-      expect(find.descendant(of: find.byType(AppBar), matching: find.text('Ana')), findsOneWidget);
+      expect(find.descendant(of: find.byType(ChatHeader), matching: find.text('Ana')), findsOneWidget);
       expect(find.text("It's a match!"), findsNothing);
     });
 

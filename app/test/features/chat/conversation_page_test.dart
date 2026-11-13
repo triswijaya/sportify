@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sportify/core/chat_ui.dart';
 import 'package:sportify/core/theme.dart';
 import 'package:sportify/features/auth/state/auth_providers.dart';
 import 'package:sportify/features/chat/data/chat_repository.dart';
@@ -59,7 +60,7 @@ void main() {
   group('the conversation', () {
     testWidgets('is titled with the other person\'s name', (tester) async {
       await pumpPage(tester);
-      expect(find.descendant(of: find.byType(AppBar), matching: find.text('Rani')), findsOneWidget);
+      expect(find.descendant(of: find.byType(ChatHeader), matching: find.text('Rani')), findsOneWidget);
     });
 
     testWidgets('shows the history, mine on the right and theirs on the left', (tester) async {
