@@ -37,7 +37,11 @@ jobs:
 
       - run: flutter pub get
       - run: flutter analyze
-      - run: flutter test
+      - run: flutter test --coverage
+
+      # Lines the tests ran, on the job's summary page. The minimum is a floor to catch a big drop, not a target.
+      - name: Coverage
+        run: tool/coverage_summary.sh 85 | tee -a "$GITHUB_STEP_SUMMARY"
 
   # Proves the Android app builds from a clean checkout, with no secrets: Firebase's google-services.json is not in
   # the repository, and the build must still succeed (push is then off, see docs/push-setup.md).
