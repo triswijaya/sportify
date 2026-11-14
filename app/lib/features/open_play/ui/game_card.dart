@@ -360,7 +360,8 @@ class _Action extends StatelessWidget {
           disabledForegroundColor: fg,
           shadowColor: Colors.transparent,
           minimumSize: const Size(0, 31),
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          // The button looks 31 tall; the touch area around it is the usual 48.
+          tapTargetSize: MaterialTapTargetSize.padded,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           textStyle: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, letterSpacing: 0.1),

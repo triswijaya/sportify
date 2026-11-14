@@ -185,11 +185,12 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                     ),
                     const SizedBox(height: 12),
                     _googleButton(),
-                    const SizedBox(height: 12),
+                    // The tap area is 48 tall; the gaps give back what it takes so the text stays where it was.
+                    const SizedBox(height: 1.5),
                     InkWell(
                       onTap: () => showNotice(context, 'Opsi lain segera hadir.'),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        padding: const EdgeInsets.symmetric(vertical: 14.5),
                         child: Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -208,7 +209,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 5.5),
                     _signupRow(
                       question: "Don't have an account?",
                       cta: 'Create Account',
@@ -402,7 +403,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
               ),
             ),
             _googleButton(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 11.5),
             _signupRow(
               question: _signUp ? 'Already have an account?' : "Don't have an account?",
               cta: _signUp ? 'Log In' : 'Create Account',
@@ -411,7 +412,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
               key: const Key('toggle-mode'),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(8, 20, 8, 0),
+              padding: const EdgeInsets.fromLTRB(8, 15.5, 8, 0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
@@ -467,8 +468,8 @@ class _AuthPageState extends ConsumerState<AuthPage> {
         key: key,
         onTap: onTap,
         child: Padding(
-          // A taller tap area than the 13 point text.
-          padding: const EdgeInsets.symmetric(vertical: 10),
+          // A 48 tall tap area around the 13 point text.
+          padding: const EdgeInsets.symmetric(vertical: 14.5),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

@@ -228,7 +228,7 @@ class _OpenPlayTabState extends ConsumerState<OpenPlayTab> {
                             prefixIcon: Icon(Icons.search, size: 16, color: _cream.withValues(alpha: 0.62)),
                             prefixIconConstraints: const BoxConstraints(minWidth: 42),
                             contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                            constraints: const BoxConstraints(minHeight: 46, maxHeight: 46),
+                            constraints: const BoxConstraints(minHeight: 48, maxHeight: 48),
                             border: _fieldBorder(),
                             enabledBorder: _fieldBorder(),
                             focusedBorder: _fieldBorder(SportifyColors.lime.withValues(alpha: 0.6)),
@@ -251,8 +251,8 @@ class _OpenPlayTabState extends ConsumerState<OpenPlayTab> {
                             onTap: _openFilter,
                             borderRadius: BorderRadius.circular(14),
                             child: SizedBox(
-                              width: 46,
-                              height: 46,
+                              width: 48,
+                              height: 48,
                               child: Center(
                                 child: Badge(
                                   isLabelVisible: s.sport != null,
