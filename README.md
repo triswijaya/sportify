@@ -68,6 +68,9 @@ Tests are written first and the rules are checked by what they forbid, not only 
 
 ## Run it
 
+The short version is below; [docs/development.md](docs/development.md) has the details (environment file, phones and
+emulators, the slower scripts, how changes are made).
+
 You need Flutter, Docker, the Supabase CLI and an iOS simulator or an Android device.
 
 ```bash
