@@ -1,0 +1,31 @@
+# Weekly checks for newer versions of what the project depends on. Each update arrives as a pull request, so the
+# usual CI runs on it (analyze, tests, the Android build) before anything is merged. Security updates open
+# on their own as soon as an advisory is published, whatever this schedule says.
+version: 2
+updates:
+  # The Flutter app's packages.
+  - package-ecosystem: pub
+    directory: /app
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(app)"
+    groups:
+      # Patch and minor releases together: one pull request to read instead of many.
+      app-minor-and-patch:
+        update-types: [minor, patch]
+
+  # The actions the workflows use (checkout, Flutter, caches, Supabase CLI, Deno).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions:
+        patterns: ["*"]
