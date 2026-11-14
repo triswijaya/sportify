@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/snack.dart';
+import '../../../core/theme.dart';
 import '../../ai_trainer/ui/ai_trainer_page.dart';
 import '../../chat/state/chat_controller.dart';
 import '../../chat/state/chat_providers.dart';
@@ -96,7 +97,9 @@ class _HomePageState extends ConsumerState<HomePage> {
     }
 
     // IndexedStack keeps every tab alive, so the swipe deck is not reloaded when you come back to it.
+    // Navy all the way across: on a tablet the pages are narrower than the window, and the sides must not show cream.
     return Scaffold(
+      backgroundColor: SportifyColors.navy,
       body: Stack(
         children: [
           IndexedStack(

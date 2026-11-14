@@ -233,4 +233,42 @@ void main() {
       expect(find.byKey(const Key('rec-bad')), findsOneWidget);
     });
   });
+
+  group('on a wide screen', () {
+    test('a tablet is wide and a phone is not', () {
+      expect(isWide(390), isFalse);
+      expect(isWide(699), isFalse);
+      expect(isWide(700), isTrue);
+      expect(isWide(1280), isTrue);
+    });
+
+    testWidgets('the games lie in a grid, side by side, all inside the screen', (tester) async {
+      await pump(tester, width: 1000, height: 900);
+
+      final bad = tester.getRect(find.byKey(const Key('rec-bad')));
+      final run = tester.getRect(find.byKey(const Key('rec-run')));
+      final mine = tester.getRect(find.byKey(const Key('rec-mine')));
+      // Three columns at this width: one row, no sideways scrolling.
+      expect({bad.top, run.top, mine.top}, hasLength(1));
+      for (final rect in [bad, run, mine]) {
+        expect(rect.left, greaterThanOrEqualTo(0));
+        expect(rect.right, lessThanOrEqualTo(1000));
+      }
+      expect(find.byType(SingleChildScrollView), findsNothing);
+    });
+
+    testWidgets('the page stays centred and no wider than a comfortable reading width', (tester) async {
+      await pump(tester, width: 1400, height: 900);
+
+      final first = tester.getRect(find.byKey(const Key('rec-mine')));
+      final last = tester.getRect(find.byKey(const Key('rec-run')));
+      expect(first.left, greaterThan(100));
+      expect(1400 - last.right, closeTo(first.left, 2));
+    });
+
+    testWidgets('a phone keeps its sideways row', (tester) async {
+      await pump(tester, width: 390, height: 844);
+      expect(find.byType(SingleChildScrollView), findsWidgets);
+    });
+  });
 }

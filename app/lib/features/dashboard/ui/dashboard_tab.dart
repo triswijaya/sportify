@@ -24,6 +24,13 @@ const _green = Color(0xFF74C465);
 const _darkGreen = Color(0xFF00804C);
 const _blue = Color(0xFF1E4990);
 
+/// The dashboard stays a phone-width column up to this width, and spreads into a grid above it.
+const _phoneMax = 560.0;
+const _wideMax = 1040.0;
+
+/// Whether the screen has room for the grid: a tablet, or a phone on its side with room to spare.
+bool isWide(double width) => width >= 700;
+
 /// The landing screen: a greeting, the two ways in (open play, venues), and games to join.
 /// Sizes follow the design in points. Text is held to 130% so cards of a fixed height keep their shape.
 class DashboardTab extends ConsumerWidget {
@@ -53,7 +60,7 @@ class DashboardTab extends ConsumerWidget {
           child: Align(
             alignment: Alignment.topCenter,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
+              constraints: BoxConstraints(maxWidth: isWide(media.size.width) ? _wideMax : _phoneMax),
               child: RefreshIndicator(
                 onRefresh: () => _refresh(ref),
                 color: _darkGreen,
@@ -450,7 +457,33 @@ class _Recommended extends ConsumerWidget {
     }
     if (picks.isEmpty) return note('Belum ada sesi terbuka di kotamu.');
 
-    final width = MediaQuery.sizeOf(context).width.clamp(0, 560).toDouble();
+    final screen = MediaQuery.sizeOf(context).width;
+    if (isWide(screen)) {
+      // Room for a grid: every game is in view and nothing has to be swiped sideways.
+      final inner = math.min(screen, _wideMax) - 40;
+      final columns = inner >= 900 ? 3 : 2;
+      final cardWidth = (inner - 12 * (columns - 1)) / columns;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            for (final g in picks)
+              SizedBox(
+                width: cardWidth,
+                child: _RecCard(
+                  game: g,
+                  mine: g.hostId == me,
+                  onJoin: () => ref.read(openPlayControllerProvider.notifier).join(g.id),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
+    final width = screen.clamp(0, _phoneMax).toDouble();
     final cardWidth = (width - 80).clamp(240, 338).toDouble();
     return Stack(
       children: [

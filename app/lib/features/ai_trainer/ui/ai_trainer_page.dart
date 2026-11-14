@@ -82,125 +82,136 @@ class _AiTrainerPageState extends ConsumerState<AiTrainerPage> {
       data: media.copyWith(textScaler: media.textScaler.clamp(maxScaleFactor: 1.3)),
       child: Scaffold(
         backgroundColor: SportifyColors.navy,
-        body: Column(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(18, math.max(media.padding.top - 4, 40), 18, 14),
-              child: Row(
-                children: [
-                  Semantics(
-                    button: true,
-                    label: 'Back',
-                    excludeSemantics: true,
-                    child: Material(
-                      color: Colors.white.withValues(alpha: 0.07),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
-                      ),
-                      child: InkWell(
-                        key: const Key('coach-back'),
-                        onTap: () => Navigator.of(context).maybePop(),
-                        borderRadius: BorderRadius.circular(12),
-                        child: const SizedBox(
-                          width: 38,
-                          height: 38,
-                          child: Icon(Icons.chevron_left, size: 22, color: _cream),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: const Text(
-                            'Proper Squat',
-                            style: TextStyle(
-                              color: _cream,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
+        // On a tablet the picture stays a phone's size, in the middle, instead of stretching across the window.
+        body: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: Column(
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(18, math.max(media.padding.top - 4, 40), 18, 14),
+                  child: Row(
+                    children: [
+                      Semantics(
+                        button: true,
+                        label: 'Back',
+                        excludeSemantics: true,
+                        child: Material(
+                          color: Colors.white.withValues(alpha: 0.07),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
+                          ),
+                          child: InkWell(
+                            key: const Key('coach-back'),
+                            onTap: () => Navigator.of(context).maybePop(),
+                            borderRadius: BorderRadius.circular(12),
+                            child: const SizedBox(
+                              width: 38,
+                              height: 38,
+                              child: Icon(Icons.chevron_left, size: 22, color: _cream),
                             ),
                           ),
                         ),
-                        Text(
-                          'Real-time AI form analysis',
-                          style: TextStyle(color: _cream.withValues(alpha: 0.5), fontSize: 11.5),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: ColoredBox(
-                    color: const Color(0xFF0D2A4A),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (_problem != null)
-                          _Problem(message: _problem!, onRetry: _start)
-                        else if (_starting)
-                          const Center(child: CircularProgressIndicator(color: SportifyColors.lime))
-                        else ...[
-                          // The picture keeps its shape and fills the box, cropped at the edges if need be.
-                          FittedBox(
-                            fit: BoxFit.cover,
-                            clipBehavior: Clip.hardEdge,
-                            child: SizedBox(
-                              width: 1000,
-                              height: 1000 / _detector.previewAspectRatio,
-                              child: _detector.buildPreview(context),
-                            ),
-                          ),
-                          if (_pose != null)
-                            CustomPaint(
-                              painter: _SkeletonPainter(
-                                _pose!,
-                                mirrored: _detector.mirrored,
-                                severity: frame?.severity,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Semantics(
+                              header: true,
+                              child: const Text(
+                                'Proper Squat',
+                                style: TextStyle(
+                                  color: _cream,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                ),
                               ),
                             ),
-                        ],
-                        if (frame != null && _problem == null)
-                          Positioned(left: 12, right: 12, top: 12, child: _Feedback(frame: frame)),
-                      ],
+                            Text(
+                              'Real-time AI form analysis',
+                              style: TextStyle(color: _cream.withValues(alpha: 0.5), fontSize: 11.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(20),
+                      child: ColoredBox(
+                        color: const Color(0xFF0D2A4A),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (_problem != null)
+                              _Problem(message: _problem!, onRetry: _start)
+                            else if (_starting)
+                              const Center(child: CircularProgressIndicator(color: SportifyColors.lime))
+                            else ...[
+                              // The picture keeps its shape and fills the box, cropped at the edges if need be.
+                              FittedBox(
+                                fit: BoxFit.cover,
+                                clipBehavior: Clip.hardEdge,
+                                child: SizedBox(
+                                  width: 1000,
+                                  height: 1000 / _detector.previewAspectRatio,
+                                  child: _detector.buildPreview(context),
+                                ),
+                              ),
+                              if (_pose != null)
+                                CustomPaint(
+                                  painter: _SkeletonPainter(
+                                    _pose!,
+                                    mirrored: _detector.mirrored,
+                                    severity: frame?.severity,
+                                  ),
+                                ),
+                            ],
+                            if (frame != null && _problem == null)
+                              Positioned(left: 12, right: 12, top: 12, child: _Feedback(frame: frame)),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(16, 14, 16, math.max(media.padding.bottom, 16) + 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _Count(label: 'Correct', value: frame?.correctReps ?? 0, color: SportifyColors.green),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _Count(
+                          label: 'Incorrect',
+                          value: frame?.incorrectReps ?? 0,
+                          color: const Color(0xFFF87171),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      _ResetButton(
+                        onTap: () => setState(() {
+                          _coach.reset();
+                          _frame = null;
+                        }),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(16, 14, 16, math.max(media.padding.bottom, 16) + 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _Count(label: 'Correct', value: frame?.correctReps ?? 0, color: SportifyColors.green),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _Count(label: 'Incorrect', value: frame?.incorrectReps ?? 0, color: const Color(0xFFF87171)),
-                  ),
-                  const SizedBox(width: 12),
-                  _ResetButton(
-                    onTap: () => setState(() {
-                      _coach.reset();
-                      _frame = null;
-                    }),
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
