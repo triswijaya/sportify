@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../home/ui/home_page.dart';
+import '../../intro/state/intro_providers.dart';
+import '../../intro/ui/intro_page.dart';
 import '../../onboarding/ui/onboarding_page.dart';
 import '../../profile/state/profile_providers.dart';
 import '../state/auth_providers.dart';
@@ -17,10 +19,29 @@ class AuthGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ref.watch(sessionProvider).when(
-          data: (session) => session == null ? const AuthPage() : const _ProfileGate(),
+    return ref
+        .watch(sessionProvider)
+        .when(
+          data: (session) => session == null ? const _SignedOut() : const _ProfileGate(),
           loading: () => const _Splash(),
           // If the session cannot be read, signing in again is the safe way forward.
+          error: (_, _) => const AuthPage(),
+        );
+  }
+}
+
+/// The four intro screens the first time, then the sign-in page. A person who is already signed in never sees them.
+class _SignedOut extends ConsumerWidget {
+  const _SignedOut();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return ref
+        .watch(introSeenProvider)
+        .when(
+          data: (seen) => seen ? const AuthPage() : const IntroPage(),
+          loading: () => const _Splash(),
+          // If the flag cannot be read, skip the intro rather than block the way in.
           error: (_, _) => const AuthPage(),
         );
   }
@@ -31,7 +52,9 @@ class _ProfileGate extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return ref.watch(myProfileProvider).when(
+    return ref
+        .watch(myProfileProvider)
+        .when(
           data: (profile) => profile == null ? const OnboardingPage() : const HomePage(),
           loading: () => const _Splash(),
           error: (_, _) => Scaffold(
@@ -43,10 +66,7 @@ class _ProfileGate extends ConsumerWidget {
                   children: [
                     const Text('Could not load your profile.'),
                     const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () => ref.invalidate(myProfileProvider),
-                      child: const Text('Try again'),
-                    ),
+                    FilledButton(onPressed: () => ref.invalidate(myProfileProvider), child: const Text('Try again')),
                     // Never leave the user stuck on an error screen.
                     TextButton(
                       onPressed: () => ref.read(authControllerProvider.notifier).signOut(),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sportify/app.dart';
 import 'package:sportify/dev/phone_insets.dart';
 import 'package:sportify/features/auth/data/auth_repository.dart';
@@ -13,6 +14,11 @@ import '../support/fake_auth_repository.dart';
 const _iphoneInsets = EdgeInsets.only(top: 62, bottom: 34);
 
 void main() {
+  setUp(() {
+    SharedPreferences.resetStatic();
+    SharedPreferences.setMockInitialValues({'intro_seen': true});
+  });
+
   testWidgets('the app sees the iPhone safe areas', (tester) async {
     late MediaQueryData seen;
     await tester.pumpWidget(MaterialApp(
@@ -69,7 +75,7 @@ void main() {
       ],
       child: const SportifyApp(builder: phoneInsetsBuilder),
     ));
-    await tester.pump();
+    await tester.pumpAndSettle(); // the intro flag is read first
 
     final context = tester.element(find.byType(AuthPage));
     expect(MediaQuery.paddingOf(context).top, 62);
@@ -83,7 +89,7 @@ void main() {
       ],
       child: const SportifyApp(),
     ));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     final context = tester.element(find.byType(AuthPage));
     expect(MediaQuery.paddingOf(context), EdgeInsets.zero);

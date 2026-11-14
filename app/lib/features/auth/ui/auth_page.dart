@@ -137,11 +137,12 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                         children: [
                           const _Logo(height: 160),
                           const SizedBox(height: 12),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
+                          // A Wrap: on a narrow screen or in a wide font the second half goes under the first.
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 6,
                             children: [
                               Text('Move Better.', style: _tagline(_cream.withValues(alpha: 0.88))),
-                              const SizedBox(width: 6),
                               Text('Play Together.', style: _tagline(_lime)),
                             ],
                           ),

@@ -26,6 +26,7 @@ import 'package:sportify/features/profile/data/models.dart';
 import 'package:sportify/features/profile/data/profile_repository.dart';
 import 'package:sportify/features/swipe/data/swipe_repository.dart';
 import 'package:sportify/features/chat/data/chat_models.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'support/candidates.dart';
@@ -80,6 +81,12 @@ Widget _app(
 );
 
 void main() {
+  // Everyone in these tests has been through the intro already; the intro has tests of its own.
+  setUp(() {
+    SharedPreferences.resetStatic();
+    SharedPreferences.setMockInitialValues({'intro_seen': true});
+  });
+
   testWidgets('shows a spinner until the session is known', (tester) async {
     final never = Stream<Session?>.multi((_) {});
     await tester.pumpWidget(_app(never));
@@ -89,7 +96,7 @@ void main() {
 
   testWidgets('signed out: opens on the sign-in page', (tester) async {
     await tester.pumpWidget(_app(Stream.value(null)));
-    await tester.pump();
+    await tester.pumpAndSettle(); // the intro flag is read from the disk first
 
     expect(find.byType(AuthPage), findsOneWidget);
     expect(find.byType(HomePage), findsNothing);
