@@ -36,6 +36,9 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> signOut() => _run('signOut');
 
   @override
+  Future<void> changePassword(String newPassword) => _run('changePassword $newPassword');
+
+  @override
   Session? get currentSession => null;
 
   @override

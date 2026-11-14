@@ -23,6 +23,8 @@ String authFailureMessage(AuthException e) {
     'weak_password' => 'Password is too weak. Use at least 6 characters.',
     'email_not_confirmed' => 'Email not confirmed yet. Check your inbox.',
     'validation_failed' => 'Email or password is not valid.',
+    'same_password' => 'Choose a password different from your current one.',
+    'reauthentication_needed' => 'For your safety, sign in again, then change your password.',
     'over_request_rate_limit' || 'over_email_send_rate_limit' => 'Too many attempts. Try again in a moment.',
     _ => 'Something went wrong. Try again.',
   };
@@ -51,6 +53,10 @@ class AuthRepository {
       _guard(() async => (await _auth.signUp(email: email, password: password)).session != null);
 
   Future<void> signOut() => _guard(_auth.signOut);
+
+  /// Changes the password of the signed-in person. The session stays as it is.
+  Future<void> changePassword(String newPassword) =>
+      _guard(() => _auth.updateUser(UserAttributes(password: newPassword)));
 
   Future<T> _guard<T>(Future<T> Function() run) async {
     try {

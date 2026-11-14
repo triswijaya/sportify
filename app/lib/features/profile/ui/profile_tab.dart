@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/popups.dart';
+import '../../../core/snack.dart';
 import '../../../core/sport_icon.dart';
 import '../../../core/theme.dart';
 import '../../auth/state/auth_providers.dart';
 import '../data/models.dart';
 import '../state/profile_providers.dart';
+import 'change_password_dialog.dart';
 import 'delete_account_dialog.dart';
 import 'edit_profile_page.dart';
 
@@ -39,6 +41,22 @@ class ProfileTab extends ConsumerWidget {
                 },
                 icon: const Icon(Icons.logout, size: 18),
                 label: const Text('Sign out'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const Key('profile-password'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: _cream,
+                  side: BorderSide(color: _cream.withValues(alpha: 0.3)),
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: () async {
+                  Navigator.of(sheet).pop();
+                  final changed = await showDarkDialog<bool>(context: context, builder: (_) => const ChangePasswordDialog());
+                  if (changed == true && context.mounted) showNotice(context, 'Password changed.');
+                },
+                icon: const Icon(Icons.lock_outline, size: 18),
+                label: const Text('Change password'),
               ),
               const SizedBox(height: 8),
               TextButton(

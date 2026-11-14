@@ -97,6 +97,14 @@ void main() {
       expect(message(const AuthApiException('x', code: 'weak_password')), contains('6 characters'));
     });
 
+    test('the same password again', () {
+      expect(message(const AuthApiException('x', code: 'same_password')), contains('different'));
+    });
+
+    test('an old session asks to sign in again', () {
+      expect(message(const AuthApiException('x', code: 'reauthentication_needed')), contains('sign in again'));
+    });
+
     test('rate limit', () {
       expect(message(const AuthApiException('x', code: 'over_request_rate_limit')), contains('Too many'));
     });
