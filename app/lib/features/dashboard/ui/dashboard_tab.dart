@@ -13,6 +13,8 @@ import '../../open_play/state/open_play_controller.dart';
 import '../../open_play/ui/open_play_detail_page.dart';
 import '../../profile/data/models.dart';
 import '../../profile/state/profile_providers.dart';
+import '../../venues/state/venue_providers.dart';
+import '../../venues/ui/venues_section.dart';
 import '../data/dashboard_logic.dart';
 import '../state/dashboard_providers.dart';
 
@@ -41,6 +43,7 @@ class DashboardTab extends ConsumerWidget {
       ref.read(openPlayControllerProvider.notifier).reload(),
       ref.refresh(conversationsProvider.future).then((_) {}, onError: (_) {}),
       ref.refresh(mySportsProvider.future).then((_) {}, onError: (_) {}),
+      ref.refresh(venuesProvider.future).then((_) {}, onError: (_) {}),
     ]);
   }
 
@@ -77,6 +80,9 @@ class DashboardTab extends ConsumerWidget {
                       onAction: () => ref.read(homeTabProvider.notifier).select(AppTab.openPlay),
                     ),
                     _Recommended(now: now),
+                    const SizedBox(height: 22),
+                    const _SectionHeader('Venue Pilihan'),
+                    const VenuesSection(),
                     // Room under the floating bar.
                     const SizedBox(height: 110),
                   ],

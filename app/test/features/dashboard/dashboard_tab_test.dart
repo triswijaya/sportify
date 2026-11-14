@@ -15,9 +15,11 @@ import 'package:sportify/features/open_play/data/open_play_repository.dart';
 import 'package:sportify/features/open_play/ui/open_play_detail_page.dart';
 import 'package:sportify/features/profile/data/models.dart';
 import 'package:sportify/features/profile/state/profile_providers.dart';
+import 'package:sportify/features/venues/data/venue_repository.dart';
 
 import '../../support/fake_chat_repository.dart';
 import '../../support/fake_open_play_repository.dart';
+import '../../support/fake_venue_repository.dart';
 
 void main() {
   final now = DateTime(2026, 11, 11, 10, 0);
@@ -25,6 +27,7 @@ void main() {
 
   late FakeOpenPlayRepository games;
   late FakeChatRepository chats;
+  late FakeVenueRepository venues;
   List<SportPick> mySports = const [SportPick('badminton', SkillLevel.advanced)];
   List<Conversation> matches = [];
   Object? conversationsError;
@@ -42,6 +45,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         openPlayRepositoryProvider.overrideWithValue(games),
+        venueRepositoryProvider.overrideWithValue(venues),
         chatRepositoryProvider.overrideWithValue(chats),
         chatStoreProvider.overrideWithValue(MemoryChatStore()),
         currentUserIdProvider.overrideWithValue('me'),
@@ -92,9 +96,21 @@ void main() {
       ],
     );
     chats = FakeChatRepository();
+    venues = FakeVenueRepository(venues: [venue('harborfield', name: 'Harborfield Sports Complex')]);
     mySports = const [SportPick('badminton', SkillLevel.advanced)];
     matches = [match('u1', 'Rani'), match('u2', 'Dimas')];
     conversationsError = null;
+  });
+
+  testWidgets('shows the venues under the games', (tester) async {
+    await pump(tester, height: 1400);
+
+    expect(find.text('Venue Pilihan'), findsOneWidget);
+    expect(find.text('Harborfield Sports Complex'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('venue-harborfield'))).dy,
+      greaterThan(tester.getTopLeft(find.byKey(const Key('rec-mine'))).dy),
+    );
   });
 
   testWidgets('greets me by my first name, in the app\'s own words', (tester) async {

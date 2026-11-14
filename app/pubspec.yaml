@@ -80,6 +80,7 @@ flutter:
     - assets/images/avatars/
     - assets/images/logo/
     - assets/images/intro/
+    - assets/images/venues/
 
   # Inter stands in for the system font on Android: v1 uses the Apple system font (San Francisco), which cannot be
   # shipped. It is a variable font, so the weights come from one file. Licence: assets/fonts/OFL.txt.

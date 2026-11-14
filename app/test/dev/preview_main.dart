@@ -17,6 +17,7 @@ import 'package:sportify/features/profile/data/profile_repository.dart';
 import 'package:sportify/features/push/data/device_repository.dart';
 import 'package:sportify/features/push/data/push_service.dart';
 import 'package:sportify/features/swipe/data/swipe_repository.dart';
+import 'package:sportify/features/venues/data/venue_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../support/candidates.dart';
@@ -28,6 +29,7 @@ import '../support/fake_open_play_repository.dart';
 import '../support/fake_profile_repository.dart';
 import '../support/fake_push.dart';
 import '../support/fake_swipe_repository.dart';
+import '../support/fake_venue_repository.dart';
 
 void main() {
   final session = Session(
@@ -46,6 +48,15 @@ void main() {
     ProviderScope(
       overrides: [
         authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        venueRepositoryProvider.overrideWithValue(
+          FakeVenueRepository(
+            venues: [
+              venue('harborfield', name: 'Harborfield Sports Complex', area: 'Downtown', rating: 4.8, reviews: 4),
+              venue('bsd-sports-center', name: 'BSD Sports Center', area: 'BSD City', rating: 4.5, reviews: 2),
+              venue('riverside', name: 'Riverside Basketball Court', area: 'Gatot Subroto', rating: 4.6, reviews: 2),
+            ],
+          ),
+        ),
         profileRepositoryProvider.overrideWithValue(
           (FakeProfileRepository(
               profile: const bool.fromEnvironment('ONBOARDING')
