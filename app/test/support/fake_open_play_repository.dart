@@ -158,7 +158,8 @@ OpenPlay game(
   sportSlug: sportSlug,
   sportName: sportName,
   title: title,
-  startsAt: startsAt ?? DateTime.utc(2026, 11, 14, 11),
+  startsAt: // Far ahead, so the edit form (which refuses a start in the past) accepts it whatever day the tests run.
+      startsAt ?? DateTime.utc(2099, 11, 14, 11),
   venueName: 'GOR Senayan',
   maxPlayers: maxPlayers,
   players: players,

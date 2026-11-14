@@ -53,7 +53,7 @@ void main() {
     expect(find.textContaining('Rani'), findsWidgets);
     expect(find.text('2/4'), findsOneWidget);
     expect(find.text('BADMINTON'), findsWidgets);
-    expect(find.text(formatStart(DateTime.utc(2026, 11, 14, 11).toLocal())), findsOneWidget);
+    expect(find.text(formatStart(DateTime.utc(2099, 11, 14, 11).toLocal())), findsOneWidget);
     expect(tester.widget<FilledButton>(join('a')).onPressed, isNotNull);
   });
 

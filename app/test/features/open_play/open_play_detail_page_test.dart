@@ -231,7 +231,7 @@ void main() {
 
       final call = repo.updateCalls.single;
       expect((call.id, call.title, call.venue, call.maxPlayers), ('a', 'Doubles night', 'GOR Senayan', 4));
-      expect(call.startsAt.toUtc(), DateTime.utc(2026, 11, 14, 11)); // same moment, whatever the phone's zone
+      expect(call.startsAt.toUtc(), DateTime.utc(2099, 11, 14, 11)); // same moment, whatever the phone's zone
       expect(find.byType(CreateOpenPlayPage), findsNothing);
       expect(find.text('Doubles night'), findsOneWidget);
       expect(find.text('Game updated.'), findsOneWidget);

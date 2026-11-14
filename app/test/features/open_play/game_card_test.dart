@@ -35,7 +35,7 @@ void main() {
     expect(inCard(find.text('BADMINTON')), findsOneWidget);
     expect(inCard(find.text('Open')), findsOneWidget);
     expect(inCard(find.text('Evening doubles')), findsOneWidget);
-    expect(inCard(find.text(formatStart(DateTime.utc(2026, 11, 14, 11).toLocal()))), findsOneWidget);
+    expect(inCard(find.text(formatStart(DateTime.utc(2099, 11, 14, 11).toLocal()))), findsOneWidget);
     expect(inCard(find.text('Rani')), findsOneWidget);
     expect(inCard(find.text('GOR Senayan')), findsOneWidget);
     expect(inCard(find.text('2/4')), findsOneWidget);
