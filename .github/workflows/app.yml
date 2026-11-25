@@ -52,11 +52,12 @@ jobs:
     defaults:
       run:
         working-directory: app
-    env:
-      # The runner image ships JDK 17 next to others; Gradle must use it.
-      JAVA_HOME: ${{ env.JAVA_HOME_17_X64 }}
     steps:
       - uses: actions/checkout@v7
+
+      # The runner image ships JDK 17 next to others; Gradle must use it. The env context
+      # does not exist at job level, so this is set from a step.
+      - run: echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
 
       - uses: subosito/flutter-action@v2
         with:

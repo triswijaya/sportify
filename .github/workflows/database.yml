@@ -73,13 +73,14 @@ jobs:
         run: supabase/tests/concurrency/send_game_message.sh
 
       # The development seed is run by hand, so nothing else would notice a migration
-      # that breaks it. Run twice: it must be safe to repeat. Then check all 12 exist.
+      # that breaks it. Run twice: it must be safe to repeat. Then check all 13 exist
+      # (12 personas and the demo account).
       - name: Load the development seed, twice
         run: |
           db=postgresql://postgres:postgres@127.0.0.1:54322/postgres
           psql "$db" -v ON_ERROR_STOP=1 -q -f supabase/dev-seed.sql
           psql "$db" -v ON_ERROR_STOP=1 -q -f supabase/dev-seed.sql
-          psql "$db" -v ON_ERROR_STOP=1 -At -c "select 1 / (count(*) = 12)::int from public.profiles where id::text like 'd0000000-%'"
+          psql "$db" -v ON_ERROR_STOP=1 -At -c "select 1 / (count(*) = 13)::int from public.profiles where id::text like 'd0000000-%'"
 
       - name: Stop the stack
         if: always()
