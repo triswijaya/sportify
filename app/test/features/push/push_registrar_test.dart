@@ -72,6 +72,65 @@ void main() {
     expect(devices.registered, isEmpty);
   });
 
+  group('retry', () {
+    test('registers a device whose first registration failed', () async {
+      devices.registerError = StateError('offline');
+      await registrar().start();
+      devices.registerError = null;
+
+      await registrar().retry();
+
+      expect(devices.registered, [(token: 'token-1234567890123456', platform: 'android')]);
+    });
+
+    test('fetches the token again when it could not be fetched offline', () async {
+      service.tokenError = StateError('offline');
+      await registrar().start();
+      service.tokenError = null;
+
+      await registrar().retry();
+
+      expect(devices.registered.map((r) => r.token), ['token-1234567890123456']);
+    });
+
+    test('does nothing once the device is registered', () async {
+      await registrar().start();
+      await registrar().retry();
+
+      expect(devices.registered, hasLength(1));
+    });
+
+    test('never asks for permission again, and registers nothing without it', () async {
+      service.allowed = false;
+      await registrar().start();
+      await registrar().retry();
+
+      expect(service.permissionRequests, 1);
+      expect(devices.registered, isEmpty);
+    });
+
+    test('does nothing before start or after sign-out', () async {
+      await registrar().retry();
+      expect(service.permissionRequests, 0);
+
+      await registrar().start();
+      await container.read(signOutHooksProvider).run();
+      await registrar().retry();
+
+      expect(devices.registered, hasLength(1));
+    });
+
+    test('retries that overlap register once', () async {
+      devices.registerError = StateError('offline');
+      await registrar().start();
+      devices.registerError = null;
+
+      await Future.wait([registrar().retry(), registrar().retry()]);
+
+      expect(devices.registered, hasLength(1));
+    });
+  });
+
   test('signing out forgets this device on the server first', () async {
     await registrar().start();
     await container.read(signOutHooksProvider).run();

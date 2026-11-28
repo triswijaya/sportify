@@ -33,6 +33,8 @@ class HomePage extends ConsumerStatefulWidget {
 }
 
 class _HomePageState extends ConsumerState<HomePage> {
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
@@ -41,6 +43,14 @@ class _HomePageState extends ConsumerState<HomePage> {
     ref.read(gameChatOutboxProvider).kick();
     // Notifications: allow them and tell the server which device this is. Never throws.
     unawaited(ref.read(pushRegistrarProvider).start());
+    // Coming back to the app is the usual moment the connection is back.
+    _lifecycle = AppLifecycleListener(onResume: () => unawaited(ref.read(pushRegistrarProvider).retry()));
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   /// A tapped notification opens the chat it was about.

@@ -10,6 +10,9 @@ class FakePushService implements PushService {
   String? currentToken = 'token-1234567890123456';
   var permissionRequests = 0;
 
+  /// Thrown by [token], as Firebase does when it cannot reach its servers.
+  Object? tokenError;
+
   final _refreshes = StreamController<String>.broadcast();
   final _taps = StreamController<PushTarget>.broadcast();
 
@@ -23,7 +26,10 @@ class FakePushService implements PushService {
   }
 
   @override
-  Future<String?> token() async => currentToken;
+  Future<String?> token() async {
+    if (tokenError != null) throw tokenError!;
+    return currentToken;
+  }
 
   @override
   Stream<String> get tokenRefreshes => _refreshes.stream;
