@@ -48,8 +48,16 @@ class _GameChatPageState extends ConsumerState<GameChatPage> {
       body = ListView.builder(
         reverse: true,
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-        itemCount: messages.length,
+        // One more item at the top for the button, when there is more to load.
+        itemCount: messages.length + (state.hasOlder ? 1 : 0),
         itemBuilder: (context, index) {
+          if (index == messages.length) {
+            return OlderMessagesButton(
+              loading: state.loadingOlder,
+              failed: state.olderFailed,
+              onPressed: controller.loadOlder,
+            );
+          }
           final at = messages.length - 1 - index;
           final message = messages[at];
           final time = message.createdAt.toLocal();

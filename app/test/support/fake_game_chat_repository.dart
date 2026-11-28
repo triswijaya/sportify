@@ -51,11 +51,19 @@ class FakeGameChatRepository implements GameChatRepository {
   void subscribed(String gameId) => _onSubscribed[gameId]?.call();
 
   @override
-  Future<List<GameMessage>> fetchMessages(String gameId) async {
+  Future<List<GameMessage>> fetchMessages(String gameId, {int? beforeSeq}) async {
     fetchCalls++;
+    olderRequests.add(beforeSeq);
     if (fetchError != null) throw fetchError!;
-    return history[gameId] ?? [];
+    // Pages like the real query: the latest pageSize messages before beforeSeq, oldest first.
+    final all = [...?history[gameId]]..sort((a, b) => a.seq.compareTo(b.seq));
+    final before = [for (final m in all) if (beforeSeq == null || m.seq < beforeSeq) m];
+    const size = GameChatRepository.pageSize;
+    return before.length <= size ? before : before.sublist(before.length - size);
   }
+
+  /// The beforeSeq of each fetchMessages call, null for the latest page.
+  final olderRequests = <int?>[];
 
   @override
   Stream<GameMessage> incoming(String gameId, {void Function()? onSubscribed}) {

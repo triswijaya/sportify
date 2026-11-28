@@ -40,16 +40,21 @@ class GameChatRepository {
 
   final SupabaseClient _client;
 
-  // shortcut: only the latest 200 messages are loaded; older ones need paging
-  /// The latest messages of a game with their senders' names, oldest first.
-  Future<List<GameMessage>> fetchMessages(String gameId) async {
-    final rows = await _client
+  /// How many messages one request returns. A shorter page means there is nothing older.
+  static const pageSize = 200;
+
+  /// One page of a game's messages with their senders' names, oldest first: the latest, or with
+  /// [beforeSeq] the ones just before it. Paged by `seq`, so new messages cannot shift the pages.
+  Future<List<GameMessage>> fetchMessages(String gameId, {int? beforeSeq}) async {
+    var query = _client
         .from('game_messages')
         .select('id, seq, sender_id, body, client_id, created_at, profiles(display_name)')
-        .eq('open_play_id', gameId)
+        .eq('open_play_id', gameId);
+    if (beforeSeq != null) query = query.lt('seq', beforeSeq);
+    final rows = await query
         // Newest first to take the latest page; descending is also the Dart client's default, so say it.
         .order('seq', ascending: false)
-        .limit(200);
+        .limit(pageSize);
     return rows.reversed.map(GameMessage.fromJson).toList();
   }
 

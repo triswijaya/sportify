@@ -57,7 +57,15 @@ class GameChatMessage {
 }
 
 class GameChatState {
-  const GameChatState({this.messages = const [], this.names = const {}, this.loading = true, this.error});
+  const GameChatState({
+    this.messages = const [],
+    this.names = const {},
+    this.loading = true,
+    this.error,
+    this.hasOlder = false,
+    this.loadingOlder = false,
+    this.olderFailed = false,
+  });
 
   /// Oldest first: what the server stored in `seq` order, then what is still local.
   final List<GameChatMessage> messages;
@@ -69,6 +77,13 @@ class GameChatState {
   /// Set when there is nothing to show and the chat could not be loaded.
   final String? error;
 
+  /// The server may have messages before the oldest one shown.
+  final bool hasOlder;
+  final bool loadingOlder;
+
+  /// The last attempt to load older messages failed; another tap tries again.
+  final bool olderFailed;
+
   String nameOf(String userId) => names[userId] ?? 'Someone';
 
   GameChatState copyWith({
@@ -76,11 +91,17 @@ class GameChatState {
     Map<String, String>? names,
     bool? loading,
     Object? error = _keep,
+    bool? hasOlder,
+    bool? loadingOlder,
+    bool? olderFailed,
   }) => GameChatState(
     messages: messages ?? this.messages,
     names: names ?? this.names,
     loading: loading ?? this.loading,
     error: identical(error, _keep) ? this.error : error as String?,
+    hasOlder: hasOlder ?? this.hasOlder,
+    loadingOlder: loadingOlder ?? this.loadingOlder,
+    olderFailed: olderFailed ?? this.olderFailed,
   );
 }
 
@@ -139,18 +160,48 @@ class GameChatController extends Notifier<GameChatState> {
     try {
       final history = await _repo.fetchMessages(gameId);
       if (!ref.mounted) return;
-      var messages = state.messages;
-      final names = {...state.names};
-      for (final m in history) {
-        messages = _merge(messages, _stored(m));
-        if (m.senderName != null) names[m.senderId] = m.senderName!;
-      }
-      state = state.copyWith(messages: messages, names: names, loading: false, error: null);
+      _addStored(history);
+      state = state.copyWith(
+        loading: false,
+        error: null,
+        // A later refetch of the latest page says nothing about pages already scrolled back to.
+        hasOlder: _scrolledBack ? null : history.length == GameChatRepository.pageSize,
+      );
     } catch (_) {
       if (!ref.mounted) return;
       state = state.messages.isNotEmpty
           ? state.copyWith(loading: false)
           : state.copyWith(loading: false, error: 'Could not load the chat.');
+    }
+  }
+
+  void _addStored(List<GameMessage> page) {
+    var messages = state.messages;
+    final names = {...state.names};
+    for (final m in page) {
+      messages = _merge(messages, _stored(m));
+      if (m.senderName != null) names[m.senderId] = m.senderName!;
+    }
+    state = state.copyWith(messages: messages, names: names);
+  }
+
+  var _scrolledBack = false;
+
+  /// Loads the page of messages before the oldest one shown.
+  Future<void> loadOlder() async {
+    if (!state.hasOlder || state.loadingOlder) return;
+    final oldest = state.messages.where((m) => m.seq != null).firstOrNull?.seq;
+    if (oldest == null) return;
+    state = state.copyWith(loadingOlder: true, olderFailed: false);
+    try {
+      final page = await _repo.fetchMessages(gameId, beforeSeq: oldest);
+      if (!ref.mounted) return;
+      _scrolledBack = true;
+      _addStored(page);
+      state = state.copyWith(loadingOlder: false, hasOlder: page.length == GameChatRepository.pageSize);
+    } catch (_) {
+      if (!ref.mounted) return;
+      state = state.copyWith(loadingOlder: false, olderFailed: true);
     }
   }
 

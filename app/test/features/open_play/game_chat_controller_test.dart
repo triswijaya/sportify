@@ -80,6 +80,71 @@ void main() {
     });
   });
 
+  group('older messages', () {
+    // A chat longer than one page: seq 1 to 250, from two players.
+    void longChat() => repo.history['g1'] = [
+      for (var s = 1; s <= 250; s++) theirs(s, 'm$s', from: s.isEven ? 'u1' : 'u2', name: s.isEven ? 'Rani' : 'Dimas'),
+    ];
+
+    test('a chat shorter than a page has nothing older', () async {
+      repo.history['g1'] = [theirs(1, 'Hello')];
+      await start();
+
+      expect(state().hasOlder, isFalse);
+    });
+
+    test('loads the page before the oldest message shown, with names, then knows it reached the start', () async {
+      longChat();
+      await start();
+      expect(state().hasOlder, isTrue);
+      expect(state().messages.first.seq, 51);
+
+      await controller().loadOlder();
+
+      expect(repo.olderRequests.last, 51);
+      expect(state().messages.map((m) => m.seq), [for (var s = 1; s <= 250; s++) s]);
+      expect(state().nameOf('u2'), 'Dimas');
+      expect(state().hasOlder, isFalse);
+    });
+
+    test('a failed load keeps what is shown and can be tried again', () async {
+      longChat();
+      await start();
+
+      repo.fetchError = StateError('offline');
+      await controller().loadOlder();
+      expect(state().olderFailed, isTrue);
+      expect(state().messages, hasLength(GameChatRepository.pageSize));
+
+      repo.fetchError = null;
+      await controller().loadOlder();
+      expect(state().olderFailed, isFalse);
+      expect(state().messages, hasLength(250));
+    });
+
+    test('a second tap while loading asks the server once', () async {
+      longChat();
+      await start();
+      final before = repo.fetchCalls;
+
+      await Future.wait([controller().loadOlder(), controller().loadOlder()]);
+
+      expect(repo.fetchCalls, before + 1);
+    });
+
+    test('a reconnection after scrolling back does not offer the start again', () async {
+      longChat();
+      await start();
+      await controller().loadOlder();
+      repo.subscribed('g1');
+      repo.subscribed('g1');
+      await pumpEventQueue();
+
+      expect(state().hasOlder, isFalse);
+      expect(state().messages, hasLength(250));
+    });
+  });
+
   group('live messages', () {
     test('a message from someone else appears, and an unknown sender name is looked up', () async {
       repo.names['u3'] = 'Sari';

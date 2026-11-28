@@ -64,6 +64,21 @@ void main() {
     expect(find.text('Me'), findsNothing); // mine need no name
   });
 
+  testWidgets('a long chat shows a button at the top that loads the earlier messages', (tester) async {
+    repo.history['g1'] = [for (var s = 1; s <= 210; s++) theirs(s, 'm$s')];
+    await openChat(tester);
+    final loadOlder = find.byKey(const Key('load-older'));
+    expect(find.text('m5'), findsNothing);
+
+    await tester.dragUntilVisible(loadOlder, find.byType(ListView), const Offset(0, 600));
+    await tester.tap(loadOlder);
+    await tester.pumpAndSettle();
+
+    expect(loadOlder, findsNothing);
+    await tester.dragUntilVisible(find.text('m1'), find.byType(ListView), const Offset(0, 600));
+    expect(find.text('m1'), findsOneWidget);
+  });
+
   testWidgets('says so when nobody has written yet', (tester) async {
     await openChat(tester);
     expect(find.text('Say hi to the team'), findsOneWidget);

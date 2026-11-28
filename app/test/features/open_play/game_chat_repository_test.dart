@@ -43,6 +43,23 @@ void main() {
         'profiles': {'display_name': name},
       };
 
+  group('fetchMessages pages', () {
+    test('the latest page has no lower bound', () async {
+      await repo.fetchMessages('g1');
+
+      expect(sent.single.url.queryParameters.containsKey('seq'), isFalse);
+    });
+
+    test('an older page asks for the messages before a seq, newest first and one page long', () async {
+      await repo.fetchMessages('g1', beforeSeq: 42);
+
+      final query = sent.single.url.queryParameters;
+      expect(query['seq'], 'lt.42');
+      expect(query['order'], startsWith('seq.desc'));
+      expect(query['limit'], '${GameChatRepository.pageSize}');
+    });
+  });
+
   group('fetchMessages', () {
     test('asks for one game, the latest page, with the sender names, and returns oldest first', () async {
       // The server answers newest first, as asked.
