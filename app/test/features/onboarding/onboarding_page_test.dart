@@ -166,6 +166,30 @@ void main() {
     expect(repo.onboardingCalls, isEmpty);
   });
 
+  testWidgets('the username is checked while typing', (tester) async {
+    repo.takenUsernames.add('tris');
+    await pumpPage(tester);
+    await tapKey(tester, 'sport-badminton');
+    await goNext(tester);
+    await goNext(tester);
+    await tapKey(tester, 'goal-host_games');
+    await goNext(tester);
+
+    final status = find.byKey(const Key('usernameStatus'));
+    await tester.enterText(find.byKey(const Key('username')), 'ab');
+    await tester.pump();
+    expect(tester.widget<Text>(status).data, contains('3 to 30'));
+
+    await tester.enterText(find.byKey(const Key('username')), 'tris');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.widget<Text>(status).data, 'That username is taken.');
+
+    await tester.enterText(find.byKey(const Key('username')), 'budi');
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(tester.widget<Text>(status).data, 'Available');
+    expect(repo.onboardingCalls, isEmpty);
+  });
+
   testWidgets('a failed request shows the reason and keeps the form', (tester) async {
     repo.onboardingError = StateError('offline');
     await pumpPage(tester);

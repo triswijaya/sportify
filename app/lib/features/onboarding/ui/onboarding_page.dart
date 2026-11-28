@@ -9,6 +9,7 @@ import '../../../core/theme.dart';
 import '../../profile/data/models.dart';
 import '../../profile/state/profile_providers.dart';
 import '../state/onboarding_controller.dart';
+import '../state/username_check.dart';
 
 const _cream = SportifyColors.cream;
 const _lime = SportifyColors.lime;
@@ -99,7 +100,8 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                               2 => _GoalsStep(state: s),
                               _ => _ProfileStep(displayName: _displayName, username: _username, bio: _bio),
                             },
-                            if (s.message != null)
+                            // Not twice: a taken username is already said under its field.
+                            if (s.message != null && s.message != ref.watch(usernameCheckProvider).message)
                               Padding(
                                 padding: const EdgeInsets.only(bottom: 14),
                                 child: Text(
@@ -484,7 +486,7 @@ class _GoalChip extends StatelessWidget {
   );
 }
 
-// shortcut: no profile photo yet (needs a Storage bucket), and the username is checked on Finish, not while typing
+// shortcut: no profile photo yet (needs a Storage bucket)
 class _ProfileStep extends StatelessWidget {
   const _ProfileStep({required this.displayName, required this.username, required this.bio});
 
@@ -577,16 +579,45 @@ class _ProfileStep extends StatelessWidget {
         ),
         field(
           'Username',
-          TextField(
-            key: const Key('username'),
-            controller: username,
-            autocorrect: false,
-            enableSuggestions: false,
-            textInputAction: TextInputAction.next,
-            maxLength: 30,
-            style: text,
-            cursorColor: _lime,
-            decoration: decoration('yourname'),
+          Consumer(
+            builder: (context, ref, _) {
+              final check = ref.watch(usernameCheckProvider);
+              final color = switch (check.status) {
+                UsernameStatus.available => SportifyColors.green,
+                UsernameStatus.taken => const Color(0xEBF87171),
+                _ => _cream.withValues(alpha: 0.55),
+              };
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    key: const Key('username'),
+                    controller: username,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    textInputAction: TextInputAction.next,
+                    maxLength: 30,
+                    style: text,
+                    cursorColor: _lime,
+                    decoration: decoration('yourname'),
+                    onChanged: ref.read(usernameCheckProvider.notifier).check,
+                  ),
+                  if (check.message case final message?)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, left: 4),
+                      // Read out when it changes, so a screen reader user hears "taken" too.
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          message,
+                          key: const Key('usernameStatus'),
+                          style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
         field(
