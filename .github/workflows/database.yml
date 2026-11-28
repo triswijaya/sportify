@@ -49,6 +49,11 @@ jobs:
       - name: Apply migrations and run pgTAP tests
         run: supabase test db
 
+      # plpgsql bodies are only checked when they run. The linter compiles every function, so a
+      # migration that renames a column a function still uses fails here, not in the app.
+      - name: Lint the database functions
+        run: supabase db lint --level warning --fail-on warning
+
       # The concurrency scripts use psql and pgbench from PostgreSQL's own package.
       - name: Make psql and pgbench available
         run: |
