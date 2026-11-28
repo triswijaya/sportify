@@ -362,6 +362,86 @@ void main() {
     });
   });
 
+  group('older messages', () {
+    // A conversation longer than one page: seq 1 to 250, all from them.
+    void longConversation() =>
+        repo.history[other] = [for (var s = 1; s <= 250; s++) theirs(s, 'm$s', clientId: 'c$s')];
+
+    test('a conversation shorter than a page has nothing older', () async {
+      repo.history[other] = [theirs(1, 'Hello')];
+      await start();
+
+      expect(state().hasOlder, isFalse);
+    });
+
+    test('a full page may have more before it', () async {
+      longConversation();
+      await start();
+
+      expect(state().messages, hasLength(ChatRepository.pageSize));
+      expect(state().messages.first.seq, 51);
+      expect(state().hasOlder, isTrue);
+    });
+
+    test('loads the page before the oldest message shown, in order, and then knows it reached the start', () async {
+      longConversation();
+      await start();
+
+      await controller().loadOlder();
+
+      expect(repo.olderRequests.last, 51);
+      expect(state().messages.map((m) => m.seq), [for (var s = 1; s <= 250; s++) s]);
+      expect(state().hasOlder, isFalse);
+      expect(state().loadingOlder, isFalse);
+    });
+
+    test('older messages are not saved on the device, so the saved copy stays one page', () async {
+      longConversation();
+      await start();
+      await controller().loadOlder();
+
+      expect(await store.cachedMessages('me', other), hasLength(ChatRepository.pageSize));
+    });
+
+    test('a failed load keeps what is shown and can be tried again', () async {
+      longConversation();
+      await start();
+
+      repo.fetchError = StateError('offline');
+      await controller().loadOlder();
+      expect(state().olderFailed, isTrue);
+      expect(state().hasOlder, isTrue);
+      expect(state().messages, hasLength(ChatRepository.pageSize));
+
+      repo.fetchError = null;
+      await controller().loadOlder();
+      expect(state().olderFailed, isFalse);
+      expect(state().messages, hasLength(250));
+    });
+
+    test('a second tap while loading asks the server once', () async {
+      longConversation();
+      await start();
+      final before = repo.fetchMessagesCalls;
+
+      await Future.wait([controller().loadOlder(), controller().loadOlder()]);
+
+      expect(repo.fetchMessagesCalls, before + 1);
+    });
+
+    test('a reconnection after scrolling back does not offer the start again', () async {
+      longConversation();
+      await start();
+      await controller().loadOlder();
+      repo.subscribed(other);
+      repo.subscribed(other); // dropped and came back: the latest page is fetched again
+      await pumpEventQueue();
+
+      expect(state().hasOlder, isFalse);
+      expect(state().messages, hasLength(250));
+    });
+  });
+
   group('when the live connection comes back', () {
     test('the first connection does not fetch again; a reconnection does', () async {
       await start();

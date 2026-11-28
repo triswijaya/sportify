@@ -71,7 +71,15 @@ class ChatMessage {
 }
 
 class ChatState {
-  const ChatState({this.messages = const [], this.loading = true, this.error, this.offline = false});
+  const ChatState({
+    this.messages = const [],
+    this.loading = true,
+    this.error,
+    this.offline = false,
+    this.hasOlder = false,
+    this.loadingOlder = false,
+    this.olderFailed = false,
+  });
 
   /// Oldest first: what the server stored in `seq` order, then what is still being sent.
   final List<ChatMessage> messages;
@@ -83,11 +91,29 @@ class ChatState {
   /// The server could not be reached, so what is shown is what was saved on this device.
   final bool offline;
 
-  ChatState copyWith({List<ChatMessage>? messages, bool? loading, Object? error = _keep, bool? offline}) => ChatState(
+  /// The server may have messages before the oldest one shown.
+  final bool hasOlder;
+  final bool loadingOlder;
+
+  /// The last attempt to load older messages failed; another tap tries again.
+  final bool olderFailed;
+
+  ChatState copyWith({
+    List<ChatMessage>? messages,
+    bool? loading,
+    Object? error = _keep,
+    bool? offline,
+    bool? hasOlder,
+    bool? loadingOlder,
+    bool? olderFailed,
+  }) => ChatState(
     messages: messages ?? this.messages,
     loading: loading ?? this.loading,
     error: identical(error, _keep) ? this.error : error as String?,
     offline: offline ?? this.offline,
+    hasOlder: hasOlder ?? this.hasOlder,
+    loadingOlder: loadingOlder ?? this.loadingOlder,
+    olderFailed: olderFailed ?? this.olderFailed,
   );
 }
 
@@ -151,7 +177,14 @@ class ChatController extends Notifier<ChatState> {
       for (final m in history) {
         messages = _merge(messages, _stored(m));
       }
-      state = state.copyWith(messages: messages, loading: false, error: null, offline: false);
+      state = state.copyWith(
+        messages: messages,
+        loading: false,
+        error: null,
+        offline: false,
+        // A later refetch of the latest page says nothing about pages already scrolled back to.
+        hasOlder: _scrolledBack ? null : history.length == ChatRepository.pageSize,
+      );
       await _store.cacheMessages(_me, otherId, history);
     } catch (_) {
       if (!ref.mounted) return;
@@ -159,6 +192,34 @@ class ChatController extends Notifier<ChatState> {
       state = state.messages.isNotEmpty
           ? state.copyWith(loading: false, offline: true)
           : state.copyWith(loading: false, error: 'Could not load the conversation.');
+    }
+  }
+
+  var _scrolledBack = false;
+
+  /// Loads the page of messages before the oldest one shown. Only kept in memory: the device saves
+  /// the latest page, so the saved copy stays small however far back someone scrolls.
+  Future<void> loadOlder() async {
+    if (!state.hasOlder || state.loadingOlder) return;
+    final oldest = state.messages.where((m) => m.seq != null).firstOrNull?.seq;
+    if (oldest == null) return;
+    state = state.copyWith(loadingOlder: true, olderFailed: false);
+    try {
+      final page = await _repo.fetchMessages(otherId, beforeSeq: oldest);
+      if (!ref.mounted) return;
+      _scrolledBack = true;
+      var messages = state.messages;
+      for (final m in page) {
+        messages = _merge(messages, _stored(m));
+      }
+      state = state.copyWith(
+        messages: messages,
+        loadingOlder: false,
+        hasOlder: page.length == ChatRepository.pageSize,
+      );
+    } catch (_) {
+      if (!ref.mounted) return;
+      state = state.copyWith(loadingOlder: false, olderFailed: true);
     }
   }
 

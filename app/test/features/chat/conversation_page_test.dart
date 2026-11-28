@@ -57,6 +57,48 @@ void main() {
     await tester.pump();
   }
 
+  group('earlier messages', () {
+    final loadOlder = find.byKey(const Key('load-older'));
+
+    Future<void> scrollToTop(WidgetTester tester) async {
+      await tester.dragUntilVisible(loadOlder, find.byType(ListView), const Offset(0, 600));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a short conversation has no button', (tester) async {
+      repo.history['them'] = [theirs(1, 'Hello', clientId: 'c1')];
+      await pumpPage(tester);
+
+      expect(loadOlder, findsNothing);
+    });
+
+    testWidgets('a long one shows the button at the top, and tapping it loads the earlier page', (tester) async {
+      repo.history['them'] = [for (var s = 1; s <= 210; s++) theirs(s, 'm$s', clientId: 'c$s')];
+      await pumpPage(tester);
+      expect(bubble('c5'), findsNothing);
+
+      await scrollToTop(tester);
+      await tester.tap(loadOlder);
+      await tester.pumpAndSettle();
+
+      expect(loadOlder, findsNothing); // nothing older is left
+      await tester.dragUntilVisible(bubble('c1'), find.byType(ListView), const Offset(0, 600));
+      expect(bubble('c1'), findsOneWidget);
+    });
+
+    testWidgets('a failed load says so on the button', (tester) async {
+      repo.history['them'] = [for (var s = 1; s <= 210; s++) theirs(s, 'm$s', clientId: 'c$s')];
+      await pumpPage(tester);
+      repo.fetchError = StateError('offline');
+
+      await scrollToTop(tester);
+      await tester.tap(loadOlder);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Could not load. Try again'), findsOneWidget);
+    });
+  });
+
   group('the conversation', () {
     testWidgets('is titled with the other person\'s name', (tester) async {
       await pumpPage(tester);

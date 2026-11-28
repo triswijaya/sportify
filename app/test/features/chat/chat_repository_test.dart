@@ -96,6 +96,23 @@ void main() {
       expect(messages.map((m) => m.body), ['first', 'second']);
     });
 
+    test('the latest page has no lower bound', () async {
+      await repo.fetchMessages(other);
+
+      expect(sent.single.url.queryParameters.containsKey('seq'), isFalse);
+    });
+
+    test('an older page asks for the messages before a seq, still newest first and one page long', () async {
+      respond = (_) => json([row(41, 'b'), row(40, 'a')]);
+      final messages = await repo.fetchMessages(other, beforeSeq: 42);
+
+      final query = sent.single.url.queryParameters;
+      expect(query['seq'], 'lt.42');
+      expect(query['order'], startsWith('seq.desc'));
+      expect(query['limit'], '${ChatRepository.pageSize}');
+      expect(messages.map((m) => m.seq), [40, 41]);
+    });
+
     test('the pair is the same when the other person has the larger id', () async {
       final low = ChatRepository(
         SupabaseClient('http://127.0.0.1:54321', 'k', httpClient: MockClient((r) async {

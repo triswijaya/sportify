@@ -52,18 +52,24 @@ class ChatRepository {
     return [for (final row in rows as List<dynamic>) Conversation.fromJson(row as Map<String, dynamic>)];
   }
 
-  // shortcut: only the latest 200 messages are loaded; older ones need paging
-  /// The latest messages of the conversation, oldest first.
-  Future<List<Message>> fetchMessages(String otherId) async {
+  /// How many messages one request returns. A shorter page means there is nothing older.
+  static const pageSize = 200;
+
+  /// One page of the conversation, oldest first: the latest messages, or with [beforeSeq] the ones
+  /// just before it (to scroll back). Paged by `seq`, not by offset, so messages arriving meanwhile
+  /// cannot shift the pages and repeat or skip one.
+  Future<List<Message>> fetchMessages(String otherId, {int? beforeSeq}) async {
     final (low, high) = _pair(otherId);
-    final rows = await _client
+    var query = _client
         .from('messages')
         .select('id, seq, sender_id, body, client_id, created_at')
         .eq('user_low', low)
-        .eq('user_high', high)
+        .eq('user_high', high);
+    if (beforeSeq != null) query = query.lt('seq', beforeSeq);
+    final rows = await query
         // Newest first to take the latest page; descending is also the Dart client's default, so say it.
         .order('seq', ascending: false)
-        .limit(200);
+        .limit(pageSize);
     return rows.reversed.map(Message.fromJson).toList();
   }
 

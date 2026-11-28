@@ -60,12 +60,20 @@ class FakeChatRepository implements ChatRepository {
   }
 
   @override
-  Future<List<Message>> fetchMessages(String otherId) async {
+  Future<List<Message>> fetchMessages(String otherId, {int? beforeSeq}) async {
     fetchMessagesCalls++;
+    olderRequests.add(beforeSeq);
     await fetchHold?.future;
     if (fetchError != null) throw fetchError!;
-    return history[otherId] ?? [];
+    // Pages like the real query: the latest pageSize messages before beforeSeq, oldest first.
+    final all = [...?history[otherId]]..sort((a, b) => a.seq.compareTo(b.seq));
+    final before = [for (final m in all) if (beforeSeq == null || m.seq < beforeSeq) m];
+    const size = ChatRepository.pageSize;
+    return before.length <= size ? before : before.sublist(before.length - size);
   }
+
+  /// The beforeSeq of each fetchMessages call, null for the latest page.
+  final olderRequests = <int?>[];
 
   final _onSubscribed = <String, void Function()>{};
 

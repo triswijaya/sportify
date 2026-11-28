@@ -448,3 +448,31 @@ class ChatInput extends StatelessWidget {
     borderSide: BorderSide(color: color ?? const Color(0xFF8ACD7E).withValues(alpha: 0.243)),
   );
 }
+
+/// Sits above the oldest message shown when the server has older ones. Loads them only when tapped,
+/// so opening a chat never downloads more than the latest page.
+class OlderMessagesButton extends StatelessWidget {
+  const OlderMessagesButton({super.key, required this.loading, required this.failed, required this.onPressed});
+
+  final bool loading;
+  final bool failed;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Center(
+      child: loading
+          ? const SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(strokeWidth: 2.5, color: SportifyColors.lime),
+            )
+          : TextButton(
+              key: const Key('load-older'),
+              onPressed: onPressed,
+              style: TextButton.styleFrom(foregroundColor: SportifyColors.lime, minimumSize: const Size(48, 48)),
+              child: Text(failed ? 'Could not load. Try again' : 'Load earlier messages'),
+            ),
+    ),
+  );
+}
