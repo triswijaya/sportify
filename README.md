@@ -47,7 +47,9 @@ is no counter: `join_open_play()` counts participants while holding a lock on th
 players than its limit. See [ADR 0003](docs/adr/0003-open-play.md).
 
 **Chat while offline.** Messages go through an outbox on the device, keep their order, carry a client id so a retry
-is idempotent, and go out when the connection returns. The screen shows the state of each message. Swipes are sent
+is idempotent, and go out when the connection returns. The screen shows the state of each message. The latest
+messages of every direct and game chat are kept on the device, so a chat opens at once and can be read offline.
+Older ones load a page at a time when asked. Swipes are sent
 straight away and a failed one is reported, not queued.
 
 **Counting a squat from a camera.** Pose detectors jitter and lose people. The coach smooths the angles and only

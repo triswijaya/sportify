@@ -16,6 +16,8 @@ void main() {
   late FakeGameChatRepository repo;
   var ids = 0;
 
+  final store = MemoryChatStore();
+
   Future<void> openChat(WidgetTester tester) async {
     tester.view.physicalSize = const Size(402, 874);
     tester.view.devicePixelRatio = 1;
@@ -25,7 +27,7 @@ void main() {
       ProviderScope(
         overrides: [
           gameChatRepositoryProvider.overrideWithValue(repo),
-          chatStoreProvider.overrideWithValue(MemoryChatStore()),
+          chatStoreProvider.overrideWithValue(store),
           currentUserIdProvider.overrideWithValue('me'),
           clientIdGeneratorProvider.overrideWithValue(() => 'client-${++ids}'),
         ],
@@ -49,6 +51,7 @@ void main() {
   }
 
   setUp(() {
+    store.clearOwner('me');
     repo = FakeGameChatRepository();
     ids = 0;
   });
@@ -77,6 +80,23 @@ void main() {
     expect(loadOlder, findsNothing);
     await tester.dragUntilVisible(find.text('m1'), find.byType(ListView), const Offset(0, 600));
     expect(find.text('m1'), findsOneWidget);
+  });
+
+  testWidgets('offline, the saved chat is shown with a notice, and Retry brings the latest', (tester) async {
+    await store.cacheGameMessages('me', 'g1', [theirs(1, 'saved message')]);
+    repo.fetchError = StateError('offline');
+    await openChat(tester);
+
+    expect(find.text('saved message'), findsOneWidget);
+    expect(find.byKey(const Key('offline-banner')), findsOneWidget);
+
+    repo.fetchError = null;
+    repo.history['g1'] = [theirs(1, 'saved message'), theirs(2, 'newer message')];
+    await tester.tap(find.byKey(const Key('offline-retry')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('offline-banner')), findsNothing);
+    expect(find.text('newer message'), findsOneWidget);
   });
 
   testWidgets('says so when nobody has written yet', (tester) async {

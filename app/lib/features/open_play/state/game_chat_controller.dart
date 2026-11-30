@@ -62,6 +62,7 @@ class GameChatState {
     this.names = const {},
     this.loading = true,
     this.error,
+    this.offline = false,
     this.hasOlder = false,
     this.loadingOlder = false,
     this.olderFailed = false,
@@ -77,6 +78,9 @@ class GameChatState {
   /// Set when there is nothing to show and the chat could not be loaded.
   final String? error;
 
+  /// The server could not be reached, so what is shown is what was saved on this device.
+  final bool offline;
+
   /// The server may have messages before the oldest one shown.
   final bool hasOlder;
   final bool loadingOlder;
@@ -91,6 +95,7 @@ class GameChatState {
     Map<String, String>? names,
     bool? loading,
     Object? error = _keep,
+    bool? offline,
     bool? hasOlder,
     bool? loadingOlder,
     bool? olderFailed,
@@ -99,6 +104,7 @@ class GameChatState {
     names: names ?? this.names,
     loading: loading ?? this.loading,
     error: identical(error, _keep) ? this.error : error as String?,
+    offline: offline ?? this.offline,
     hasOlder: hasOlder ?? this.hasOlder,
     loadingOlder: loadingOlder ?? this.loadingOlder,
     olderFailed: olderFailed ?? this.olderFailed,
@@ -107,10 +113,8 @@ class GameChatState {
 
 const _keep = Object();
 
-/// One game's chat: what the server has, new messages as they arrive, and sending through the outbox.
-///
-/// shortcut: only the outbox is kept on the device, not a copy of the chat, so opening a game's chat
-/// offline shows the messages still waiting to go out but not the ones already sent.
+/// One game's chat: what was saved on the device, then what the server has, new messages as they
+/// arrive, and sending through the outbox.
 class GameChatController extends Notifier<GameChatState> {
   GameChatController(this.gameId);
 
@@ -145,9 +149,12 @@ class GameChatController extends Notifier<GameChatState> {
   }
 
   Future<void> _load() async {
-    // What was written on this device and not confirmed shows first, also after the app was closed.
+    // What is on the device shows first, so the chat opens at once and can be read offline: the saved
+    // copy of what the server sent, and what was written here and not confirmed (also after a restart).
+    final saved = await _store.cachedGameMessages(_me, gameId);
     final waiting = await _store.outbox(_me, otherId: _outbox.keyFor(gameId));
     if (!ref.mounted) return;
+    _addStored(saved);
     var messages = state.messages;
     for (final e in waiting) {
       messages = _merge(messages, _fromOutbox(e));
@@ -164,13 +171,16 @@ class GameChatController extends Notifier<GameChatState> {
       state = state.copyWith(
         loading: false,
         error: null,
+        offline: false,
         // A later refetch of the latest page says nothing about pages already scrolled back to.
         hasOlder: _scrolledBack ? null : history.length == GameChatRepository.pageSize,
       );
+      await _store.cacheGameMessages(_me, gameId, history);
     } catch (_) {
       if (!ref.mounted) return;
+      // With something saved to show, the person can still read; otherwise it is an error.
       state = state.messages.isNotEmpty
-          ? state.copyWith(loading: false)
+          ? state.copyWith(loading: false, offline: true)
           : state.copyWith(loading: false, error: 'Could not load the chat.');
     }
   }
@@ -218,6 +228,7 @@ class GameChatController extends Notifier<GameChatState> {
 
   void _onLive(GameMessage m) {
     state = state.copyWith(messages: _merge(state.messages, _stored(m)));
+    unawaited(_store.cacheGameMessages(_me, gameId, [m]));
     if (m.senderName != null) {
       state = state.copyWith(names: {...state.names, m.senderId: m.senderName!});
     } else if (m.senderId != _me) {
@@ -231,6 +242,7 @@ class GameChatController extends Notifier<GameChatState> {
     switch (event) {
       case OutboxSent(:final message):
         state = state.copyWith(messages: _merge(state.messages, _stored(message)));
+        unawaited(_store.cacheGameMessages(_me, gameId, [message]));
       case OutboxDeferred():
         _update(event.clientId, (m) => m.status == GameSendStatus.sent ? m : m.copyWith(status: GameSendStatus.queued));
       case OutboxRefused(:final reason):

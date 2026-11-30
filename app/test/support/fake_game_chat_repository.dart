@@ -23,6 +23,9 @@ class FakeGameChatRepository implements GameChatRepository {
   /// When set, sends wait for it (to look at the screen while a send is open).
   Completer<void>? hold;
 
+  /// When set, fetchMessages waits for it (to look at the screen while history loads).
+  Completer<void>? fetchHold;
+
   /// Also push each sent message through the live stream, as the real server does.
   bool echoSends = false;
 
@@ -54,6 +57,7 @@ class FakeGameChatRepository implements GameChatRepository {
   Future<List<GameMessage>> fetchMessages(String gameId, {int? beforeSeq}) async {
     fetchCalls++;
     olderRequests.add(beforeSeq);
+    await fetchHold?.future;
     if (fetchError != null) throw fetchError!;
     // Pages like the real query: the latest pageSize messages before beforeSeq, oldest first.
     final all = [...?history[gameId]]..sort((a, b) => a.seq.compareTo(b.seq));

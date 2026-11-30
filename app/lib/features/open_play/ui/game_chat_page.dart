@@ -45,7 +45,7 @@ class _GameChatPageState extends ConsumerState<GameChatPage> {
     if (state.messages.isNotEmpty) {
       final messages = state.messages;
       // reverse: the list starts at the bottom, so the newest message is in view.
-      body = ListView.builder(
+      final list = ListView.builder(
         reverse: true,
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
         // One more item at the top for the button, when there is more to load.
@@ -86,6 +86,12 @@ class _GameChatPageState extends ConsumerState<GameChatPage> {
             ],
           );
         },
+      );
+      body = Column(
+        children: [
+          if (state.offline) OfflineBanner(onRetry: controller.reload),
+          Expanded(child: list),
+        ],
       );
     } else if (state.loading) {
       body = const Center(child: CircularProgressIndicator(color: SportifyColors.lime));

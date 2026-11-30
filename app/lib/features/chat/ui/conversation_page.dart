@@ -87,7 +87,7 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
       );
       body = Column(
         children: [
-          if (state.offline) _OfflineBanner(onRetry: controller.reload),
+          if (state.offline) OfflineBanner(onRetry: controller.reload),
           Expanded(child: list),
         ],
       );
@@ -127,42 +127,6 @@ class _ConversationPageState extends ConsumerState<ConversationPage> {
         onSend: _send,
         inputKey: const Key('message-input'),
         sendKey: const Key('send'),
-      ),
-    );
-  }
-}
-
-/// Shown when the server cannot be reached and what is on screen is the saved copy.
-class _OfflineBanner extends StatelessWidget {
-  const _OfflineBanner({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      key: const Key('offline-banner'),
-      color: SportifyColors.lime.withValues(alpha: 0.14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        child: Row(
-          children: [
-            const Icon(Icons.cloud_off, size: 16, color: SportifyColors.lime),
-            const SizedBox(width: 8),
-            const Expanded(
-              child: Text(
-                'Offline. Showing saved messages.',
-                style: TextStyle(color: SportifyColors.cream, fontSize: 13),
-              ),
-            ),
-            TextButton(
-              key: const Key('offline-retry'),
-              style: TextButton.styleFrom(foregroundColor: SportifyColors.lime),
-              onPressed: onRetry,
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
       ),
     );
   }

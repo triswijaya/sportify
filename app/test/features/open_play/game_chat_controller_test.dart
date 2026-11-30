@@ -80,6 +80,87 @@ void main() {
     });
   });
 
+  group('saved messages', () {
+    test('what was saved on the device shows at once, with names, before the server answers', () async {
+      await store.cacheGameMessages('me', 'g1', [theirs(1, 'Saved earlier', name: 'Rani')]);
+      repo.fetchHold = Completer<void>();
+      await start();
+
+      expect(bodies(), ['Saved earlier']);
+      expect(state().nameOf('u1'), 'Rani');
+      expect(state().loading, isFalse); // not a spinner: there is something to read
+
+      repo.fetchHold!.complete();
+      await pumpEventQueue();
+    });
+
+    test('what the server sends is saved for next time', () async {
+      repo.history['g1'] = [theirs(1, 'hi all'), mine(2, 'hello')];
+      await start();
+
+      expect((await store.cachedGameMessages('me', 'g1')).map((m) => m.body), ['hi all', 'hello']);
+    });
+
+    test('a message that arrives live is saved too', () async {
+      await start();
+      repo.deliver('g1', theirs(1, 'Live one'));
+      await pumpEventQueue();
+
+      expect((await store.cachedGameMessages('me', 'g1')).single.body, 'Live one');
+    });
+
+    test('my own message is saved once the server has it', () async {
+      await start();
+      await send('on my way');
+
+      expect((await store.cachedGameMessages('me', 'g1')).map((m) => m.body), ['on my way']);
+    });
+
+    test('offline: saved messages stay on screen and the person is told they are saved ones', () async {
+      await store.cacheGameMessages('me', 'g1', [theirs(1, 'Saved earlier')]);
+      repo.fetchError = StateError('offline');
+      await start();
+
+      expect(bodies(), ['Saved earlier']);
+      expect(state().offline, isTrue);
+      expect(state().error, isNull); // not an error screen
+    });
+
+    test('offline with nothing saved is still an error', () async {
+      repo.fetchError = StateError('offline');
+      await start();
+
+      expect(state().offline, isFalse);
+      expect(state().error, isNotNull);
+    });
+
+    test('back online, reloading clears the offline notice and brings what was missed', () async {
+      await store.cacheGameMessages('me', 'g1', [theirs(1, 'Saved earlier')]);
+      repo.fetchError = StateError('offline');
+      await start();
+
+      repo.fetchError = null;
+      repo.history['g1'] = [theirs(1, 'Saved earlier'), theirs(2, 'New one')];
+      await controller().reload();
+
+      expect(state().offline, isFalse);
+      expect(bodies(), ['Saved earlier', 'New one']);
+    });
+
+    test('opened again after the app was closed, the chat comes from the device', () async {
+      repo.history['g1'] = [theirs(1, 'hi all'), theirs(2, 'see you', from: 'u2', name: 'Dimas')];
+      await start();
+      container.dispose(); // the app is closed
+
+      repo.fetchError = StateError('no signal');
+      await start(); // opened again with the same store
+
+      expect(bodies(), ['hi all', 'see you']);
+      expect(state().nameOf('u2'), 'Dimas');
+      expect(state().offline, isTrue);
+    });
+  });
+
   group('older messages', () {
     // A chat longer than one page: seq 1 to 250, from two players.
     void longChat() => repo.history['g1'] = [
