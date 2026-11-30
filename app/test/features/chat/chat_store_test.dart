@@ -2,10 +2,12 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:sportify/core/local/app_database.dart';
 import 'package:sportify/features/chat/data/chat_models.dart';
 import 'package:sportify/features/chat/data/chat_store.dart';
 import 'package:sportify/features/chat/data/drift_chat_store.dart';
+import 'package:sportify/features/open_play/data/game_message.dart';
 
 /// The same rules are checked against both stores: the in-memory one (used on the web
 /// and in tests) and the SQLite one (used on phones), so they cannot drift apart.
@@ -27,6 +29,17 @@ void main() {
     createdAt: DateTime.utc(2026, 11, 10, 9, 0, seq % 60),
     clientId: clientId ?? 'c-$seq',
   );
+
+  GameMessage gmsg(int seq, {String sender = 'u1', String? name = 'Rani', String body = 'text', String? clientId}) =>
+      GameMessage(
+        id: 'g-$seq',
+        seq: seq,
+        senderId: sender,
+        senderName: name,
+        body: body,
+        createdAt: DateTime.utc(2026, 11, 11, 9, 0, seq % 60),
+        clientId: clientId ?? 'gc-$seq',
+      );
 
   OutboxEntry entry(String clientId, {String other = 'them', String body = 'hello'}) =>
       OutboxEntry(clientId: clientId, otherId: other, body: body, createdAt: DateTime.utc(2026, 11, 10, 9));
@@ -81,6 +94,50 @@ void main() {
 
         test('nothing cached reads as an empty list', () async {
           expect(await store.cachedMessages('me', 'them'), isEmpty);
+        });
+      });
+
+      group('cached game messages', () {
+        test('come back oldest first with the sender names', () async {
+          await store.cacheGameMessages('me', 'g1', [
+            gmsg(3, name: null),
+            gmsg(1),
+            gmsg(2, name: 'Dimas', sender: 'u2'),
+          ]);
+
+          final cached = await store.cachedGameMessages('me', 'g1');
+          expect(cached.map((m) => m.seq), [1, 2, 3]);
+          expect(cached.map((m) => m.senderName), ['Rani', 'Dimas', null]);
+        });
+
+        test('saving the same message again updates it instead of duplicating it', () async {
+          await store.cacheGameMessages('me', 'g1', [gmsg(1, body: 'first version')]);
+          await store.cacheGameMessages('me', 'g1', [gmsg(1, body: 'second version'), gmsg(2)]);
+
+          expect((await store.cachedGameMessages('me', 'g1')).map((m) => m.body), ['second version', 'text']);
+        });
+
+        test('are kept per game and per user, apart from direct chats', () async {
+          await store.cacheGameMessages('me', 'g1', [gmsg(1)]);
+          await store.cacheGameMessages('me', 'g2', [gmsg(2)]);
+          await store.cacheGameMessages('someone-else', 'g1', [gmsg(3)]);
+          await store.cacheMessages('me', 'g1', [msg(9)]); // a direct chat that happens to share the id
+
+          expect((await store.cachedGameMessages('me', 'g1')).map((m) => m.seq), [1]);
+          expect((await store.cachedGameMessages('me', 'g2')).map((m) => m.seq), [2]);
+          expect((await store.cachedGameMessages('someone-else', 'g1')).map((m) => m.seq), [3]);
+        });
+
+        test('only the latest ${ChatStore.messageLimit} per game are kept', () async {
+          await store.cacheGameMessages('me', 'g1', [for (var i = 1; i <= ChatStore.messageLimit + 5; i++) gmsg(i)]);
+
+          final cached = await store.cachedGameMessages('me', 'g1');
+          expect(cached, hasLength(ChatStore.messageLimit));
+          expect(cached.first.seq, 6);
+        });
+
+        test('nothing cached reads as an empty list', () async {
+          expect(await store.cachedGameMessages('me', 'g1'), isEmpty);
         });
       });
 
@@ -178,15 +235,18 @@ void main() {
       test('clearing a user removes their messages, chats and outbox, and nobody else\'s', () async {
         for (final owner in ['me', 'someone-else']) {
           await store.cacheMessages(owner, 'them', [msg(1)]);
+          await store.cacheGameMessages(owner, 'g1', [gmsg(1)]);
           await store.cacheConversations(owner, [convo('a')]);
           await store.enqueue(owner, entry('c-$owner'));
         }
         await store.clearOwner('me');
 
         expect(await store.cachedMessages('me', 'them'), isEmpty);
+        expect(await store.cachedGameMessages('me', 'g1'), isEmpty);
         expect(await store.cachedConversations('me'), isEmpty);
         expect(await store.outbox('me'), isEmpty);
         expect(await store.cachedMessages('someone-else', 'them'), hasLength(1));
+        expect(await store.cachedGameMessages('someone-else', 'g1'), hasLength(1));
         expect(await store.cachedConversations('someone-else'), hasLength(1));
         expect(await store.outbox('someone-else'), hasLength(1));
       });
@@ -214,5 +274,46 @@ void main() {
     expect(outbox.single.clientId, 'written-offline');
     expect(outbox.single.body, 'see you there');
     expect((await secondStore.cachedMessages('me', 'them')).single.body, 'earlier message');
+  });
+
+  // Phones that already have the first version of the database must keep their outbox and saved
+  // messages when the app updates, and gain the new table. The first version is written out here by
+  // hand, exactly as it was created, because that is what is on those phones.
+  test('a version 1 database is upgraded without losing anything', () async {
+    final dir = Directory.systemTemp.createTempSync('sportify_migration_test');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/app.sqlite');
+
+    final old = sqlite3.open(file.path);
+    old.execute('''
+      CREATE TABLE outbox_entries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, owner_id TEXT NOT NULL, client_id TEXT NOT NULL,
+        other_id TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'queued', failure TEXT NULL, attempts INTEGER NOT NULL DEFAULT 0,
+        UNIQUE (owner_id, client_id));
+      CREATE TABLE cached_messages (
+        owner_id TEXT NOT NULL, other_id TEXT NOT NULL, id TEXT NOT NULL, seq INTEGER NOT NULL,
+        sender_id TEXT NOT NULL, client_id TEXT NOT NULL, body TEXT NOT NULL, created_at INTEGER NOT NULL,
+        PRIMARY KEY (owner_id, sender_id, client_id));
+      CREATE TABLE cached_conversations (
+        owner_id TEXT NOT NULL, other_id TEXT NOT NULL, position INTEGER NOT NULL, username TEXT NOT NULL,
+        display_name TEXT NOT NULL, matched_at INTEGER NOT NULL, last_body TEXT NULL, last_at INTEGER NULL,
+        last_sender_id TEXT NULL, PRIMARY KEY (owner_id, other_id));
+      INSERT INTO outbox_entries (owner_id, client_id, other_id, body, created_at)
+        VALUES ('me', 'written-offline', 'them', 'see you there', 1794000000);
+      INSERT INTO cached_messages VALUES ('me', 'them', 'id-1', 1, 'them', 'c-1', 'earlier message', 1794000000);
+      PRAGMA user_version = 1;
+    ''');
+    old.close();
+
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final store = DriftChatStore(db);
+
+    expect((await store.outbox('me')).single.body, 'see you there');
+    expect((await store.cachedMessages('me', 'them')).single.body, 'earlier message');
+
+    await store.cacheGameMessages('me', 'g1', [gmsg(1, body: 'works after the upgrade')]);
+    expect((await store.cachedGameMessages('me', 'g1')).single.body, 'works after the upgrade');
   });
 }

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/local/app_database.dart';
+import '../../open_play/data/game_message.dart';
 import 'chat_models.dart';
 import 'chat_store.dart';
 
@@ -60,6 +61,62 @@ class DriftChatStore implements ChatStore {
           id: r.id,
           seq: r.seq,
           senderId: r.senderId,
+          body: r.body,
+          createdAt: r.createdAt.toUtc(),
+          clientId: r.clientId,
+        ),
+    ];
+  }
+
+  @override
+  Future<void> cacheGameMessages(String ownerId, String gameId, List<GameMessage> messages) {
+    return _db.transaction(() async {
+      await _db.batch((batch) {
+        batch.insertAllOnConflictUpdate(_db.cachedGameMessages, [
+          for (final m in messages)
+            CachedGameMessagesCompanion.insert(
+              ownerId: ownerId,
+              gameId: gameId,
+              id: m.id,
+              seq: m.seq,
+              senderId: m.senderId,
+              senderName: Value(m.senderName),
+              clientId: m.clientId,
+              body: m.body,
+              createdAt: m.createdAt,
+            ),
+        ]);
+      });
+      // Keep only the latest messageLimit: find the seq just below them and drop it and everything older.
+      final cutoff =
+          await (_db.select(_db.cachedGameMessages)
+                ..where((t) => t.ownerId.equals(ownerId) & t.gameId.equals(gameId))
+                ..orderBy([(t) => OrderingTerm.desc(t.seq)])
+                ..limit(1, offset: ChatStore.messageLimit))
+              .getSingleOrNull();
+      if (cutoff != null) {
+        await (_db.delete(_db.cachedGameMessages)..where(
+              (t) => t.ownerId.equals(ownerId) & t.gameId.equals(gameId) & t.seq.isSmallerOrEqualValue(cutoff.seq),
+            ))
+            .go();
+      }
+    });
+  }
+
+  @override
+  Future<List<GameMessage>> cachedGameMessages(String ownerId, String gameId) async {
+    final rows =
+        await (_db.select(_db.cachedGameMessages)
+              ..where((t) => t.ownerId.equals(ownerId) & t.gameId.equals(gameId))
+              ..orderBy([(t) => OrderingTerm.asc(t.seq)]))
+            .get();
+    return [
+      for (final r in rows)
+        GameMessage(
+          id: r.id,
+          seq: r.seq,
+          senderId: r.senderId,
+          senderName: r.senderName,
           body: r.body,
           createdAt: r.createdAt.toUtc(),
           clientId: r.clientId,
@@ -172,6 +229,7 @@ class DriftChatStore implements ChatStore {
   Future<void> clearOwner(String ownerId) {
     return _db.transaction(() async {
       await (_db.delete(_db.cachedMessages)..where((t) => t.ownerId.equals(ownerId))).go();
+      await (_db.delete(_db.cachedGameMessages)..where((t) => t.ownerId.equals(ownerId))).go();
       await (_db.delete(_db.cachedConversations)..where((t) => t.ownerId.equals(ownerId))).go();
       await (_db.delete(_db.outboxEntries)..where((t) => t.ownerId.equals(ownerId))).go();
     });

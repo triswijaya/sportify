@@ -889,6 +889,473 @@ class CachedMessagesCompanion extends UpdateCompanion<CachedMessage> {
   }
 }
 
+class $CachedGameMessagesTable extends CachedGameMessages with TableInfo<$CachedGameMessagesTable, CachedGameMessage> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CachedGameMessagesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta('ownerId');
+  @override
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _gameIdMeta = const VerificationMeta('gameId');
+  @override
+  late final GeneratedColumn<String> gameId = GeneratedColumn<String>(
+    'game_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _seqMeta = const VerificationMeta('seq');
+  @override
+  late final GeneratedColumn<int> seq = GeneratedColumn<int>(
+    'seq',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _senderIdMeta = const VerificationMeta('senderId');
+  @override
+  late final GeneratedColumn<String> senderId = GeneratedColumn<String>(
+    'sender_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _senderNameMeta = const VerificationMeta('senderName');
+  @override
+  late final GeneratedColumn<String> senderName = GeneratedColumn<String>(
+    'sender_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _clientIdMeta = const VerificationMeta('clientId');
+  @override
+  late final GeneratedColumn<String> clientId = GeneratedColumn<String>(
+    'client_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta('createdAt');
+  @override
+  late final GeneratedColumn<DateTime> createdAt = GeneratedColumn<DateTime>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [ownerId, gameId, id, seq, senderId, senderName, clientId, body, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'cached_game_messages';
+  @override
+  VerificationContext validateIntegrity(Insertable<CachedGameMessage> instance, {bool isInserting = false}) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_id')) {
+      context.handle(_ownerIdMeta, ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta));
+    } else if (isInserting) {
+      context.missing(_ownerIdMeta);
+    }
+    if (data.containsKey('game_id')) {
+      context.handle(_gameIdMeta, gameId.isAcceptableOrUnknown(data['game_id']!, _gameIdMeta));
+    } else if (isInserting) {
+      context.missing(_gameIdMeta);
+    }
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('seq')) {
+      context.handle(_seqMeta, seq.isAcceptableOrUnknown(data['seq']!, _seqMeta));
+    } else if (isInserting) {
+      context.missing(_seqMeta);
+    }
+    if (data.containsKey('sender_id')) {
+      context.handle(_senderIdMeta, senderId.isAcceptableOrUnknown(data['sender_id']!, _senderIdMeta));
+    } else if (isInserting) {
+      context.missing(_senderIdMeta);
+    }
+    if (data.containsKey('sender_name')) {
+      context.handle(_senderNameMeta, senderName.isAcceptableOrUnknown(data['sender_name']!, _senderNameMeta));
+    }
+    if (data.containsKey('client_id')) {
+      context.handle(_clientIdMeta, clientId.isAcceptableOrUnknown(data['client_id']!, _clientIdMeta));
+    } else if (isInserting) {
+      context.missing(_clientIdMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(_bodyMeta, body.isAcceptableOrUnknown(data['body']!, _bodyMeta));
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(_createdAtMeta, createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta));
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerId, senderId, clientId};
+  @override
+  CachedGameMessage map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CachedGameMessage(
+      ownerId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}owner_id'])!,
+      gameId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}game_id'])!,
+      id: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}id'])!,
+      seq: attachedDatabase.typeMapping.read(DriftSqlType.int, data['${effectivePrefix}seq'])!,
+      senderId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}sender_id'])!,
+      senderName: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}sender_name']),
+      clientId: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}client_id'])!,
+      body: attachedDatabase.typeMapping.read(DriftSqlType.string, data['${effectivePrefix}body'])!,
+      createdAt: attachedDatabase.typeMapping.read(DriftSqlType.dateTime, data['${effectivePrefix}created_at'])!,
+    );
+  }
+
+  @override
+  $CachedGameMessagesTable createAlias(String alias) {
+    return $CachedGameMessagesTable(attachedDatabase, alias);
+  }
+}
+
+class CachedGameMessage extends DataClass implements Insertable<CachedGameMessage> {
+  final String ownerId;
+  final String gameId;
+  final String id;
+  final int seq;
+  final String senderId;
+
+  /// Kept so names show offline too.
+  final String? senderName;
+  final String clientId;
+  final String body;
+  final DateTime createdAt;
+  const CachedGameMessage({
+    required this.ownerId,
+    required this.gameId,
+    required this.id,
+    required this.seq,
+    required this.senderId,
+    this.senderName,
+    required this.clientId,
+    required this.body,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_id'] = Variable<String>(ownerId);
+    map['game_id'] = Variable<String>(gameId);
+    map['id'] = Variable<String>(id);
+    map['seq'] = Variable<int>(seq);
+    map['sender_id'] = Variable<String>(senderId);
+    if (!nullToAbsent || senderName != null) {
+      map['sender_name'] = Variable<String>(senderName);
+    }
+    map['client_id'] = Variable<String>(clientId);
+    map['body'] = Variable<String>(body);
+    map['created_at'] = Variable<DateTime>(createdAt);
+    return map;
+  }
+
+  CachedGameMessagesCompanion toCompanion(bool nullToAbsent) {
+    return CachedGameMessagesCompanion(
+      ownerId: Value(ownerId),
+      gameId: Value(gameId),
+      id: Value(id),
+      seq: Value(seq),
+      senderId: Value(senderId),
+      senderName: senderName == null && nullToAbsent ? const Value.absent() : Value(senderName),
+      clientId: Value(clientId),
+      body: Value(body),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory CachedGameMessage.fromJson(Map<String, dynamic> json, {ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CachedGameMessage(
+      ownerId: serializer.fromJson<String>(json['ownerId']),
+      gameId: serializer.fromJson<String>(json['gameId']),
+      id: serializer.fromJson<String>(json['id']),
+      seq: serializer.fromJson<int>(json['seq']),
+      senderId: serializer.fromJson<String>(json['senderId']),
+      senderName: serializer.fromJson<String?>(json['senderName']),
+      clientId: serializer.fromJson<String>(json['clientId']),
+      body: serializer.fromJson<String>(json['body']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'ownerId': serializer.toJson<String>(ownerId),
+      'gameId': serializer.toJson<String>(gameId),
+      'id': serializer.toJson<String>(id),
+      'seq': serializer.toJson<int>(seq),
+      'senderId': serializer.toJson<String>(senderId),
+      'senderName': serializer.toJson<String?>(senderName),
+      'clientId': serializer.toJson<String>(clientId),
+      'body': serializer.toJson<String>(body),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  CachedGameMessage copyWith({
+    String? ownerId,
+    String? gameId,
+    String? id,
+    int? seq,
+    String? senderId,
+    Value<String?> senderName = const Value.absent(),
+    String? clientId,
+    String? body,
+    DateTime? createdAt,
+  }) => CachedGameMessage(
+    ownerId: ownerId ?? this.ownerId,
+    gameId: gameId ?? this.gameId,
+    id: id ?? this.id,
+    seq: seq ?? this.seq,
+    senderId: senderId ?? this.senderId,
+    senderName: senderName.present ? senderName.value : this.senderName,
+    clientId: clientId ?? this.clientId,
+    body: body ?? this.body,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  CachedGameMessage copyWithCompanion(CachedGameMessagesCompanion data) {
+    return CachedGameMessage(
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      gameId: data.gameId.present ? data.gameId.value : this.gameId,
+      id: data.id.present ? data.id.value : this.id,
+      seq: data.seq.present ? data.seq.value : this.seq,
+      senderId: data.senderId.present ? data.senderId.value : this.senderId,
+      senderName: data.senderName.present ? data.senderName.value : this.senderName,
+      clientId: data.clientId.present ? data.clientId.value : this.clientId,
+      body: data.body.present ? data.body.value : this.body,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CachedGameMessage(')
+          ..write('ownerId: $ownerId, ')
+          ..write('gameId: $gameId, ')
+          ..write('id: $id, ')
+          ..write('seq: $seq, ')
+          ..write('senderId: $senderId, ')
+          ..write('senderName: $senderName, ')
+          ..write('clientId: $clientId, ')
+          ..write('body: $body, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(ownerId, gameId, id, seq, senderId, senderName, clientId, body, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CachedGameMessage &&
+          other.ownerId == this.ownerId &&
+          other.gameId == this.gameId &&
+          other.id == this.id &&
+          other.seq == this.seq &&
+          other.senderId == this.senderId &&
+          other.senderName == this.senderName &&
+          other.clientId == this.clientId &&
+          other.body == this.body &&
+          other.createdAt == this.createdAt);
+}
+
+class CachedGameMessagesCompanion extends UpdateCompanion<CachedGameMessage> {
+  final Value<String> ownerId;
+  final Value<String> gameId;
+  final Value<String> id;
+  final Value<int> seq;
+  final Value<String> senderId;
+  final Value<String?> senderName;
+  final Value<String> clientId;
+  final Value<String> body;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const CachedGameMessagesCompanion({
+    this.ownerId = const Value.absent(),
+    this.gameId = const Value.absent(),
+    this.id = const Value.absent(),
+    this.seq = const Value.absent(),
+    this.senderId = const Value.absent(),
+    this.senderName = const Value.absent(),
+    this.clientId = const Value.absent(),
+    this.body = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CachedGameMessagesCompanion.insert({
+    required String ownerId,
+    required String gameId,
+    required String id,
+    required int seq,
+    required String senderId,
+    this.senderName = const Value.absent(),
+    required String clientId,
+    required String body,
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : ownerId = Value(ownerId),
+       gameId = Value(gameId),
+       id = Value(id),
+       seq = Value(seq),
+       senderId = Value(senderId),
+       clientId = Value(clientId),
+       body = Value(body),
+       createdAt = Value(createdAt);
+  static Insertable<CachedGameMessage> custom({
+    Expression<String>? ownerId,
+    Expression<String>? gameId,
+    Expression<String>? id,
+    Expression<int>? seq,
+    Expression<String>? senderId,
+    Expression<String>? senderName,
+    Expression<String>? clientId,
+    Expression<String>? body,
+    Expression<DateTime>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerId != null) 'owner_id': ownerId,
+      if (gameId != null) 'game_id': gameId,
+      if (id != null) 'id': id,
+      if (seq != null) 'seq': seq,
+      if (senderId != null) 'sender_id': senderId,
+      if (senderName != null) 'sender_name': senderName,
+      if (clientId != null) 'client_id': clientId,
+      if (body != null) 'body': body,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CachedGameMessagesCompanion copyWith({
+    Value<String>? ownerId,
+    Value<String>? gameId,
+    Value<String>? id,
+    Value<int>? seq,
+    Value<String>? senderId,
+    Value<String?>? senderName,
+    Value<String>? clientId,
+    Value<String>? body,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return CachedGameMessagesCompanion(
+      ownerId: ownerId ?? this.ownerId,
+      gameId: gameId ?? this.gameId,
+      id: id ?? this.id,
+      seq: seq ?? this.seq,
+      senderId: senderId ?? this.senderId,
+      senderName: senderName ?? this.senderName,
+      clientId: clientId ?? this.clientId,
+      body: body ?? this.body,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
+    if (gameId.present) {
+      map['game_id'] = Variable<String>(gameId.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (seq.present) {
+      map['seq'] = Variable<int>(seq.value);
+    }
+    if (senderId.present) {
+      map['sender_id'] = Variable<String>(senderId.value);
+    }
+    if (senderName.present) {
+      map['sender_name'] = Variable<String>(senderName.value);
+    }
+    if (clientId.present) {
+      map['client_id'] = Variable<String>(clientId.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<DateTime>(createdAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CachedGameMessagesCompanion(')
+          ..write('ownerId: $ownerId, ')
+          ..write('gameId: $gameId, ')
+          ..write('id: $id, ')
+          ..write('seq: $seq, ')
+          ..write('senderId: $senderId, ')
+          ..write('senderName: $senderName, ')
+          ..write('clientId: $clientId, ')
+          ..write('body: $body, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $CachedConversationsTable extends CachedConversations
     with TableInfo<$CachedConversationsTable, CachedConversation> {
   @override
@@ -1371,11 +1838,17 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $OutboxEntriesTable outboxEntries = $OutboxEntriesTable(this);
   late final $CachedMessagesTable cachedMessages = $CachedMessagesTable(this);
+  late final $CachedGameMessagesTable cachedGameMessages = $CachedGameMessagesTable(this);
   late final $CachedConversationsTable cachedConversations = $CachedConversationsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables => allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [outboxEntries, cachedMessages, cachedConversations];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    outboxEntries,
+    cachedMessages,
+    cachedGameMessages,
+    cachedConversations,
+  ];
 }
 
 typedef $$OutboxEntriesTableCreateCompanionBuilder = OutboxEntriesCompanion Function({
@@ -1794,6 +2267,223 @@ typedef $$CachedMessagesTableProcessedTableManager =
       CachedMessage,
       PrefetchHooks Function()
     >;
+typedef $$CachedGameMessagesTableCreateCompanionBuilder = CachedGameMessagesCompanion Function({
+  required String ownerId,
+  required String gameId,
+  required String id,
+  required int seq,
+  required String senderId,
+  Value<String?> senderName,
+  required String clientId,
+  required String body,
+  required DateTime createdAt,
+  Value<int> rowid,
+});
+typedef $$CachedGameMessagesTableUpdateCompanionBuilder = CachedGameMessagesCompanion Function({
+  Value<String> ownerId,
+  Value<String> gameId,
+  Value<String> id,
+  Value<int> seq,
+  Value<String> senderId,
+  Value<String?> senderName,
+  Value<String> clientId,
+  Value<String> body,
+  Value<DateTime> createdAt,
+  Value<int> rowid,
+});
+
+class $$CachedGameMessagesTableFilterComposer extends Composer<_$AppDatabase, $CachedGameMessagesTable> {
+  $$CachedGameMessagesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get gameId =>
+      $composableBuilder(column: $table.gameId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<int> get seq => $composableBuilder(column: $table.seq, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get senderId =>
+      $composableBuilder(column: $table.senderId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get senderName =>
+      $composableBuilder(column: $table.senderName, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get clientId =>
+      $composableBuilder(column: $table.clientId, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<String> get body => $composableBuilder(column: $table.body, builder: (column) => ColumnFilters(column));
+
+  ColumnFilters<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => ColumnFilters(column));
+}
+
+class $$CachedGameMessagesTableOrderingComposer extends Composer<_$AppDatabase, $CachedGameMessagesTable> {
+  $$CachedGameMessagesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get gameId =>
+      $composableBuilder(column: $table.gameId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get id => $composableBuilder(column: $table.id, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<int> get seq => $composableBuilder(column: $table.seq, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get senderId =>
+      $composableBuilder(column: $table.senderId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get senderName =>
+      $composableBuilder(column: $table.senderName, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get clientId =>
+      $composableBuilder(column: $table.clientId, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => ColumnOrderings(column));
+
+  ColumnOrderings<DateTime> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => ColumnOrderings(column));
+}
+
+class $$CachedGameMessagesTableAnnotationComposer extends Composer<_$AppDatabase, $CachedGameMessagesTable> {
+  $$CachedGameMessagesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerId => $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
+  GeneratedColumn<String> get gameId => $composableBuilder(column: $table.gameId, builder: (column) => column);
+
+  GeneratedColumn<String> get id => $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get seq => $composableBuilder(column: $table.seq, builder: (column) => column);
+
+  GeneratedColumn<String> get senderId => $composableBuilder(column: $table.senderId, builder: (column) => column);
+
+  GeneratedColumn<String> get senderName => $composableBuilder(column: $table.senderName, builder: (column) => column);
+
+  GeneratedColumn<String> get clientId => $composableBuilder(column: $table.clientId, builder: (column) => column);
+
+  GeneratedColumn<String> get body => $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get createdAt => $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$CachedGameMessagesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CachedGameMessagesTable,
+          CachedGameMessage,
+          $$CachedGameMessagesTableFilterComposer,
+          $$CachedGameMessagesTableOrderingComposer,
+          $$CachedGameMessagesTableAnnotationComposer,
+          $$CachedGameMessagesTableCreateCompanionBuilder,
+          $$CachedGameMessagesTableUpdateCompanionBuilder,
+          (CachedGameMessage, BaseReferences<_$AppDatabase, $CachedGameMessagesTable, CachedGameMessage>),
+          CachedGameMessage,
+          PrefetchHooks Function()
+        > {
+  $$CachedGameMessagesTableTableManager(_$AppDatabase db, $CachedGameMessagesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () => $$CachedGameMessagesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () => $$CachedGameMessagesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () => $$CachedGameMessagesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerId = const Value.absent(),
+                Value<String> gameId = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<int> seq = const Value.absent(),
+                Value<String> senderId = const Value.absent(),
+                Value<String?> senderName = const Value.absent(),
+                Value<String> clientId = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CachedGameMessagesCompanion(
+                ownerId: ownerId,
+                gameId: gameId,
+                id: id,
+                seq: seq,
+                senderId: senderId,
+                senderName: senderName,
+                clientId: clientId,
+                body: body,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerId,
+                required String gameId,
+                required String id,
+                required int seq,
+                required String senderId,
+                Value<String?> senderName = const Value.absent(),
+                required String clientId,
+                required String body,
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => CachedGameMessagesCompanion.insert(
+                ownerId: ownerId,
+                gameId: gameId,
+                id: id,
+                seq: seq,
+                senderId: senderId,
+                senderName: senderName,
+                clientId: clientId,
+                body: body,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CachedGameMessagesTable, CachedGameMessage>(table),
+                  BaseReferences<_$AppDatabase, $CachedGameMessagesTable, CachedGameMessage>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CachedGameMessagesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CachedGameMessagesTable,
+      CachedGameMessage,
+      $$CachedGameMessagesTableFilterComposer,
+      $$CachedGameMessagesTableOrderingComposer,
+      $$CachedGameMessagesTableAnnotationComposer,
+      $$CachedGameMessagesTableCreateCompanionBuilder,
+      $$CachedGameMessagesTableUpdateCompanionBuilder,
+      (CachedGameMessage, BaseReferences<_$AppDatabase, $CachedGameMessagesTable, CachedGameMessage>),
+      CachedGameMessage,
+      PrefetchHooks Function()
+    >;
 typedef $$CachedConversationsTableCreateCompanionBuilder = CachedConversationsCompanion Function({
   required String ownerId,
   required String otherId,
@@ -2024,6 +2714,8 @@ class $AppDatabaseManager {
   $AppDatabaseManager(this._db);
   $$OutboxEntriesTableTableManager get outboxEntries => $$OutboxEntriesTableTableManager(_db, _db.outboxEntries);
   $$CachedMessagesTableTableManager get cachedMessages => $$CachedMessagesTableTableManager(_db, _db.cachedMessages);
+  $$CachedGameMessagesTableTableManager get cachedGameMessages =>
+      $$CachedGameMessagesTableTableManager(_db, _db.cachedGameMessages);
   $$CachedConversationsTableTableManager get cachedConversations =>
       $$CachedConversationsTableTableManager(_db, _db.cachedConversations);
 }

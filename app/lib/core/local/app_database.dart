@@ -44,6 +44,24 @@ class CachedMessages extends Table {
   Set<Column> get primaryKey => {ownerId, senderId, clientId};
 }
 
+/// Game chat messages as the server stored them, so a game's chat opens at once and can be read offline.
+class CachedGameMessages extends Table {
+  TextColumn get ownerId => text()();
+  TextColumn get gameId => text()();
+  TextColumn get id => text()();
+  IntColumn get seq => integer()();
+  TextColumn get senderId => text()();
+
+  /// Kept so names show offline too.
+  TextColumn get senderName => text().nullable()();
+  TextColumn get clientId => text()();
+  TextColumn get body => text()();
+  DateTimeColumn get createdAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {ownerId, senderId, clientId};
+}
+
 /// The chat list as last seen.
 class CachedConversations extends Table {
   TextColumn get ownerId => text()();
@@ -62,10 +80,19 @@ class CachedConversations extends Table {
   Set<Column> get primaryKey => {ownerId, otherId};
 }
 
-@DriftDatabase(tables: [OutboxEntries, CachedMessages, CachedConversations])
+@DriftDatabase(tables: [OutboxEntries, CachedMessages, CachedGameMessages, CachedConversations])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
+  /// 1: outbox, saved messages and chat list. 2: saved game chat messages.
+  /// A change needs a step in [migration] that keeps what people already have on their phones.
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      if (from < 2) await m.createTable(cachedGameMessages);
+    },
+  );
 }

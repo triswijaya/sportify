@@ -61,6 +61,7 @@ dev_dependencies:
   # Generates the database code (dart run build_runner build).
   drift_dev: ^2.35.3
   build_runner: ^2.17.1
+  sqlite3: ^3.5.2
 
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec

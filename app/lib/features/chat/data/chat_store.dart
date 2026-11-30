@@ -1,3 +1,4 @@
+import '../../open_play/data/game_message.dart';
 import 'chat_models.dart';
 
 /// `queued` is waiting for the network; `failed` was refused by the server and will not be retried.
@@ -54,6 +55,13 @@ abstract interface class ChatStore {
   /// The saved messages of one conversation, oldest first.
   Future<List<Message>> cachedMessages(String ownerId, String otherId);
 
+  /// Saves or updates messages of one game's chat, with their senders' names. Like direct chats, only
+  /// the latest [messageLimit] are kept.
+  Future<void> cacheGameMessages(String ownerId, String gameId, List<GameMessage> messages);
+
+  /// The saved messages of one game's chat, oldest first.
+  Future<List<GameMessage>> cachedGameMessages(String ownerId, String gameId);
+
   /// Replaces the saved chat list.
   Future<void> cacheConversations(String ownerId, List<Conversation> conversations);
 
@@ -81,6 +89,7 @@ abstract interface class ChatStore {
 /// the web, where the database needs extra files; phones use the SQLite store.
 class MemoryChatStore implements ChatStore {
   final _messages = <String, Map<(String, String), Message>>{}; // by "owner|other"
+  final _gameMessages = <String, Map<(String, String), GameMessage>>{}; // by "owner|game"
   final _conversations = <String, List<Conversation>>{};
   final _outbox = <(String, OutboxEntry)>[];
 
@@ -102,6 +111,23 @@ class MemoryChatStore implements ChatStore {
   @override
   Future<List<Message>> cachedMessages(String ownerId, String otherId) async =>
       (_messages[_key(ownerId, otherId)]?.values.toList() ?? [])..sort((a, b) => a.seq.compareTo(b.seq));
+
+  @override
+  Future<void> cacheGameMessages(String ownerId, String gameId, List<GameMessage> messages) async {
+    final saved = _gameMessages.putIfAbsent(_key(ownerId, gameId), () => {});
+    for (final m in messages) {
+      saved[(m.senderId, m.clientId)] = m;
+    }
+    if (saved.length > ChatStore.messageLimit) {
+      final newest = saved.values.toList()..sort((a, b) => b.seq.compareTo(a.seq));
+      final keep = newest.take(ChatStore.messageLimit).map((m) => (m.senderId, m.clientId)).toSet();
+      saved.removeWhere((key, _) => !keep.contains(key));
+    }
+  }
+
+  @override
+  Future<List<GameMessage>> cachedGameMessages(String ownerId, String gameId) async =>
+      (_gameMessages[_key(ownerId, gameId)]?.values.toList() ?? [])..sort((a, b) => a.seq.compareTo(b.seq));
 
   @override
   Future<void> cacheConversations(String ownerId, List<Conversation> conversations) async =>
@@ -144,6 +170,7 @@ class MemoryChatStore implements ChatStore {
   @override
   Future<void> clearOwner(String ownerId) async {
     _messages.removeWhere((key, _) => key.startsWith('$ownerId|'));
+    _gameMessages.removeWhere((key, _) => key.startsWith('$ownerId|'));
     _conversations.remove(ownerId);
     _outbox.removeWhere((e) => e.$1 == ownerId);
   }
