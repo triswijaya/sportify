@@ -66,7 +66,9 @@ None of this exists yet.
 - [ ] A Firebase project and `google-services.json` for push. Without it the app builds and runs, with no
       notifications.
 - [ ] A privacy policy at a public address. The app handles an email address, profile details and messages, and uses the
-      camera (the picture stays on the phone, see [security](security.md)).
+      camera (the picture stays on the phone, see [security](security.md)). A draft is in
+      [privacy-policy.md](privacy-policy.md). It must be read against the app once more before it is submitted, and
+      the address Play is given is its URL on GitHub once the repository is public.
 - [ ] The Play Console forms: the data safety form, content rating, and the store listing with screenshots.
 - [ ] The testing the Play Console asks of a new personal account before production. The rule in force when this was
       written was a closed test with 12 testers for 14 days; check it again before counting on it.
