@@ -1,5 +1,9 @@
 # Sportify
 
+[![app](https://github.com/triswijaya/sportify/actions/workflows/app.yml/badge.svg)](https://github.com/triswijaya/sportify/actions/workflows/app.yml)
+[![database](https://github.com/triswijaya/sportify/actions/workflows/database.yml/badge.svg)](https://github.com/triswijaya/sportify/actions/workflows/database.yml)
+[![licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
+
 A mobile app for finding sports partners at your level, joining pickup games, and training with an on-device AI form
 coach. Flutter on the phone, Supabase behind it.
 
@@ -24,9 +28,11 @@ swipe and match, open play games, chat, push notifications, and a squat coach. I
 ```
 app/        Flutter app (Android and iOS), feature-first: ui/ state/ data/ per feature
 supabase/   Postgres schema and functions, row level security, Edge Functions, tests
-docs/       Decisions (ADRs), a load report, monitoring and push setup
+docs/       Architecture, decisions (ADRs), security notes, a load report, monitoring, release and privacy
 .github/    CI: app checks and database checks
 ```
+
+See [docs/architecture.md](docs/architecture.md) for diagrams of the layers and of the three hardest flows.
 
 - **Client.** Flutter with Riverpod. Drift (SQLite) keeps a read cache and an outbox of messages written offline.
   UI talks to state, state to a repository, a repository to the data source, never the other way round.
@@ -49,8 +55,7 @@ players than its limit. See [ADR 0003](docs/adr/0003-open-play.md).
 **Chat while offline.** Messages go through an outbox on the device, keep their order, carry a client id so a retry
 is idempotent, and go out when the connection returns. The screen shows the state of each message. The latest
 messages of every direct and game chat are kept on the device, so a chat opens at once and can be read offline.
-Older ones load a page at a time when asked. Swipes are sent
-straight away and a failed one is reported, not queued.
+Older ones load a page at a time when asked. Swipes are sent straight away and a failed one is reported, not queued.
 
 **Counting a squat from a camera.** Pose detectors jitter and lose people. The coach smooths the angles and only
 counts a rep after a whole stand, descent, bottom, rise and stand, so a wobble is not a rep. The logic is plain Dart,
@@ -60,8 +65,8 @@ tested on invented bodies. See [ADR 0006](docs/adr/0006-pose-detection.md).
 
 | Where | What | Count |
 |---|---|---|
-| `app/test` | Unit tests of Riverpod notifiers and the coach, widget tests, a screen-size and text-size matrix | 558 |
-| `supabase/tests/database` | pgTAP: rules, row level security (user A cannot read or change user B's data), triggers | 224 |
+| `app/test` | Unit tests of Riverpod notifiers, repositories and the coach, widget tests, a screen-size and text-size matrix | 698 |
+| `supabase/tests/database` | pgTAP: rules, row level security (user A cannot read or change user B's data), triggers | 242 |
 | `supabase/tests/concurrency` | Many connections racing: swipes, joins, messages. Counts must come out exact. | scripts |
 | `supabase/tests/functions` | The Edge Functions, against a fake push service | scripts |
 | `supabase/tests/load` | Synthetic load on the main calls, see [the report](docs/load-report.md) | scripts |
@@ -104,10 +109,15 @@ supabase test db
   mid-range phone, have not been measured. See [ADR 0006](docs/adr/0006-pose-detection.md).
 - **Load numbers are from one laptop**, with synthetic users, straight to the database. They show where the system
   bends, not what a production server would do, and nothing here says how many people want the app.
-- **Not released.** There is no Play Store or App Store build yet. Push on iOS needs a paid Apple account and is not
-  set up.
+- **Not released.** There is no Play Store or App Store build yet. [docs/release.md](docs/release.md) lists what is
+  missing, and [docs/privacy-policy.md](docs/privacy-policy.md) is the draft policy for the store listing. Push on iOS
+  needs a paid Apple account and is not set up.
 - **No location yet.** People are ranked by shared sports and close levels, not by distance, so there is no distance to leak. When distance is added it has to be coarse enough that repeated queries cannot be used to find where someone is.
-- **Some screens are placeholders**: venues, social feed and notifications show "coming soon".
+- **Venues are a read-only list** on the dashboard. There is no social feed, no communities and no notification inbox.
+
+## Licence
+
+[MIT](LICENSE).
 
 ## Credits
 
