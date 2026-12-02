@@ -261,7 +261,7 @@ void main() {
   group('narrowing the list', () {
     final now = DateTime(2026, 11, 14, 10);
 
-    test('a chip and a search narrow what was loaded, without asking the server again', () async {
+    test('Open, Full and Today narrow what was loaded, without asking the server again', () async {
       repo.games = [
         game('a', title: 'Evening doubles', players: 2, maxPlayers: 4, joined: true),
         game('b', title: 'Last spot', players: 4, maxPlayers: 4),
@@ -270,29 +270,91 @@ void main() {
       await start();
       final fetches = repo.fetchCalls.length;
 
-      controller().setFilter(GameFilter.mine);
-      expect(state().visible(now).map((g) => g.id), ['a']);
-
-      controller().setFilter(GameFilter.full);
+      await controller().setFilter(GameFilter.full);
       expect(state().visible(now).map((g) => g.id), ['b']);
 
-      controller().setFilter(GameFilter.all);
-      controller().setQuery('run');
-      expect(state().visible(now).map((g) => g.id), ['c']);
+      await controller().setFilter(GameFilter.open);
+      expect(state().visible(now).map((g) => g.id), ['a', 'c']);
 
-      controller().setFilter(GameFilter.mine);
-      expect(state().visible(now), isEmpty); // both apply together
+      controller().setQuery('run');
+      expect(state().visible(now).map((g) => g.id), ['c']); // chip and search apply together
       expect(state().games, hasLength(3)); // nothing was thrown away
       expect(repo.fetchCalls, hasLength(fetches));
     });
 
-    test('a join shows in My games at once', () async {
+    test('My Games asks the server for my games, and leaving it asks for all of them again', () async {
+      repo.games = [game('a', joined: true), game('b'), game('c')];
+      await start();
+      expect(repo.fetchMine, [false]);
+
+      await controller().setFilter(GameFilter.mine);
+      expect(repo.fetchMine.last, isTrue);
+      expect(state().games.map((g) => g.id), ['a']);
+      expect(state().visible(now).map((g) => g.id), ['a']);
+
+      await controller().setFilter(GameFilter.all);
+      expect(repo.fetchMine.last, isFalse);
+      expect(state().games.map((g) => g.id), ['a', 'b', 'c']);
+    });
+
+    test('switching between chips that are not My Games does not ask again', () async {
+      repo.games = [game('a')];
+      await start();
+      final fetches = repo.fetchMine.length;
+
+      await controller().setFilter(GameFilter.today);
+      await controller().setFilter(GameFilter.open);
+      await controller().setFilter(GameFilter.mine); // this one does
+      await controller().setFilter(GameFilter.mine); // picking the same chip again does not
+
+      expect(repo.fetchMine.length, fetches + 1);
+    });
+
+    test('a game of mine beyond what the server lists for everyone is found under My Games', () async {
+      repo.listLimit = 2;
+      repo.games = [game('a'), game('b'), game('far', joined: true)];
+      await start();
+      expect(state().games.map((g) => g.id), ['a', 'b']); // the list is cut before it reaches 'far'
+
+      await controller().setFilter(GameFilter.mine);
+
+      expect(state().visible(now).map((g) => g.id), ['far']);
+    });
+
+    test('a game I joined shows under My Games', () async {
       repo.games = [game('a', players: 1, maxPlayers: 4)];
       await start();
-      controller().setFilter(GameFilter.mine);
-      expect(state().visible(now), isEmpty);
-
       await controller().join('a');
+
+      await controller().setFilter(GameFilter.mine);
+
+      expect(state().visible(now).map((g) => g.id), ['a']);
+    });
+
+    test('My Games with a sport chosen keeps both', () async {
+      repo.games = [
+        game('a', joined: true),
+        game('b', joined: true, sportSlug: 'running', sportName: 'Running'),
+        game('c', sportSlug: 'running', sportName: 'Running'),
+      ];
+      await start();
+      await controller().setSport('running');
+      await controller().setFilter(GameFilter.mine);
+
+      expect(state().visible(now).map((g) => g.id), ['b']);
+    });
+
+    test('a failed load under My Games says so and Try again keeps the chip', () async {
+      repo.games = [game('a', joined: true)];
+      await start();
+      repo.fetchError = StateError('offline');
+      await controller().setFilter(GameFilter.mine);
+      expect(state().error, isNotNull);
+
+      repo.fetchError = null;
+      await controller().reload();
+
+      expect(state().filter, GameFilter.mine);
       expect(state().visible(now).map((g) => g.id), ['a']);
     });
   });

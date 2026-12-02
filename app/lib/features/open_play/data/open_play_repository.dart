@@ -68,9 +68,10 @@ class OpenPlayRepository {
 
   final SupabaseClient _client;
 
-  /// Games that have not started, soonest first. [sport] keeps one sport.
-  Future<List<OpenPlay>> fetchUpcoming({String? sport}) async {
-    final rows = await _client.rpc('open_plays_upcoming', params: {'p_sport': sport});
+  /// Games that have not started, soonest first. [sport] keeps one sport; [mine] keeps the games I am in.
+  /// The server answers with at most 50, after both have narrowed the list.
+  Future<List<OpenPlay>> fetchUpcoming({String? sport, bool mine = false}) async {
+    final rows = await _client.rpc('open_plays_upcoming', params: {'p_sport': sport, 'p_mine': mine});
     return [for (final row in rows as List<dynamic>) OpenPlay.fromJson(row as Map<String, dynamic>)];
   }
 

@@ -37,12 +37,21 @@ void main() {
 
       expect(sent.single.url.path, '/rest/v1/rpc/open_plays_upcoming');
       // The same name is pinned on the SQL side in supabase/tests/database/open_play_list.test.sql.
-      expect(jsonDecode(sent.single.body), {'p_sport': 'tennis'});
+      expect(jsonDecode(sent.single.body), {'p_sport': 'tennis', 'p_mine': false});
     });
 
     test('sends a null sport when no filter is chosen', () async {
       await repo.fetchUpcoming();
-      expect(jsonDecode(sent.single.body), {'p_sport': null});
+      expect(jsonDecode(sent.single.body), {'p_sport': null, 'p_mine': false});
+    });
+
+    test('asks for only my games when told to, and says so together with a sport', () async {
+      await repo.fetchUpcoming(mine: true);
+      expect(jsonDecode(sent.single.body), {'p_sport': null, 'p_mine': true});
+
+      sent.clear();
+      await repo.fetchUpcoming(sport: 'tennis', mine: true);
+      expect(jsonDecode(sent.single.body), {'p_sport': 'tennis', 'p_mine': true});
     });
 
     test('reads a game with its counts and whether I am in it', () async {

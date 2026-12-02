@@ -75,7 +75,8 @@ class OpenPlay {
   );
 }
 
-/// The chips above the list. They narrow what was loaded; the sport filter asks the server.
+/// The chips above the list. They narrow what was loaded; only My Games asks the server, because the server
+/// sends the 50 nearest games and one of mine can be further off than that. (The sport filter asks the server too.)
 enum GameFilter {
   all('All'),
   open('Open'),

@@ -3,7 +3,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(18);
 
 delete from auth.users;
 
@@ -122,6 +122,59 @@ select is(
   (select joined from public.open_plays_upcoming() where title = 'Sooner'),
   false,
   'joined is about the caller: C is not in the game B joined'
+);
+
+-- ---------------------------------------------------------------------------
+-- "My games": the filter is applied before the limit of 50
+-- ---------------------------------------------------------------------------
+
+select pg_temp.act_as('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+
+select is(
+  (select array_agg(title order by starts_at) from public.open_plays_upcoming(p_mine => true)),
+  array['Sooner'],
+  'mine keeps only the games the caller is in'
+);
+
+select is(
+  (select array_agg(title order by starts_at) from public.open_plays_upcoming((select two from sport), true)),
+  null::text[],
+  'mine and a sport filter combine: B is in no game of that sport'
+);
+
+select is(
+  (select count(*)::int from public.open_plays_upcoming(p_mine => false)),
+  3,
+  'mine = false is the same as not asking'
+);
+
+-- 55 games that start sooner than anything above, hosted by A. B joins one that starts after all of them.
+reset role;
+insert into public.open_plays (host_id, sport_slug, title, starts_at, venue_name, max_players)
+select 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', (select one from sport), 'Crowd ' || n, now() + interval '1 hour' + n * interval '1 minute', 'Court', 4
+from generate_series(1, 55) as n;
+insert into public.open_plays (id, host_id, sport_slug, title, starts_at, venue_name, max_players)
+values ('10000000-0000-0000-0000-000000000099', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', (select one from sport),
+        'Far away', now() + interval '60 days', 'Court', 4);
+select pg_temp.act_as('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb');
+select public.join_open_play('10000000-0000-0000-0000-000000000099');
+
+select is(
+  (select count(*)::int from public.open_plays_upcoming() where title = 'Far away'),
+  0,
+  'the plain list stops at 50, so a game beyond them is not in it'
+);
+
+select is(
+  (select array_agg(title order by starts_at) from public.open_plays_upcoming(p_mine => true)),
+  array['Sooner', 'Far away'],
+  'mine still finds a game of the caller that is beyond the 50th'
+);
+
+select is(
+  (select count(*)::int from public.open_plays_upcoming(p_mine => true) where not joined),
+  0,
+  'every game that mine returns is one the caller is in'
 );
 
 select pg_temp.act_as_anon();

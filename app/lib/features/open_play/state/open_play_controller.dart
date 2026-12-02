@@ -35,8 +35,9 @@ class OpenPlayState {
   final GameFilter filter;
   final String query;
 
-  // shortcut: narrows only the 50 games the server returns, so a far-off game of mine can be missing from
-  // My games; move the chip into open_plays_upcoming when the list is paged.
+  // shortcut: Open, Full and Today narrow only the 50 games the server returns (the nearest ones), so a game that
+  // is full or open further off is not shown under them; page the list if that matters. My Games is asked of the
+  // server, so none of mine is missing.
   /// What the list shows: [games] that pass the chip and the search.
   List<OpenPlay> visible(DateTime now) => [
     for (final g in games)
@@ -83,7 +84,7 @@ class OpenPlayController extends Notifier<OpenPlayState> {
   Future<void> _fetch() async {
     final generation = ++_generation;
     try {
-      final fetched = await _repo.fetchUpcoming(sport: state.sport);
+      final fetched = await _repo.fetchUpcoming(sport: state.sport, mine: state.filter == GameFilter.mine);
       if (!ref.mounted || generation != _generation) return;
       // A game I am joining right now keeps its local look: the server has not committed it yet.
       final local = {for (final g in state.games) g.id: g};
@@ -164,7 +165,17 @@ class OpenPlayController extends Notifier<OpenPlayState> {
     return null;
   }
 
-  void setFilter(GameFilter filter) => state = state.copyWith(filter: filter);
+  /// Picks a chip. Going to or from My Games loads the list again, because the server does that filtering;
+  /// the other chips narrow what is already on the phone.
+  Future<void> setFilter(GameFilter filter) {
+    final reload = (filter == GameFilter.mine) != (state.filter == GameFilter.mine);
+    if (!reload) {
+      state = state.copyWith(filter: filter);
+      return Future.value();
+    }
+    state = state.copyWith(filter: filter, games: const [], error: null, loading: true);
+    return _fetch();
+  }
 
   void setQuery(String query) => state = state.copyWith(query: query);
 

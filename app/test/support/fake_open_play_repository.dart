@@ -10,6 +10,12 @@ class FakeOpenPlayRepository implements OpenPlayRepository {
 
   List<OpenPlay> games;
 
+  /// How many games a list answers with, as the server's limit does. The server filters before it limits.
+  int listLimit = 50;
+
+  /// Whether each fetchUpcoming asked for only my games.
+  final fetchMine = <bool>[];
+
   /// Thrown by the matching call when set.
   Object? fetchError;
   Object? joinError;
@@ -69,13 +75,15 @@ class FakeOpenPlayRepository implements OpenPlayRepository {
   }
 
   @override
-  Future<List<OpenPlay>> fetchUpcoming({String? sport}) async {
+  Future<List<OpenPlay>> fetchUpcoming({String? sport, bool mine = false}) async {
     fetchCalls.add(sport);
-    // The answer is what the server held when the request was made, as in real life.
+    fetchMine.add(mine);
+    // The answer is what the server held when the request was made, as in real life: narrowed by sport and
+    // by membership first, then cut to the limit.
     final snapshot = [
       for (final g in games)
-        if (sport == null || g.sportSlug == sport) g,
-    ];
+        if ((sport == null || g.sportSlug == sport) && (!mine || g.joined)) g,
+    ].take(listLimit).toList();
     await fetchHold?.future;
     if (fetchError != null) throw fetchError!;
     return snapshot;
